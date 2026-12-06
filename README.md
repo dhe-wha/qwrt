@@ -7,7 +7,8 @@ tersimpan di cloud dan tidak dikirim balik ke Bioku.
 ```
 cloud/    SQL untuk Supabase cloud (skema cuti_staf + uji)
 sinkron/  skrip WSL: salin staf + hak cuti dari Bioku ke cloud
-web/      halaman web (GitHub Pages)
+web/      halaman web (GitHub Pages; akar repo mengarahkan ke sini)
+docs/     desain, rencana, dan tema asli (docs/tema/index.html)
 tests/    uji logika (Node) dan tumpukan Supabase tiruan untuk uji di peramban
 ```
 

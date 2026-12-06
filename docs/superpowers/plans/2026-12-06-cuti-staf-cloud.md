@@ -44,7 +44,7 @@ cuti-staf/                      (repo git = D:\claude\caveman\qwrt)
 ├── web/index.html                  UI tema Glassy Sidebar
 ├── web/cuti-logika.js              fungsi murni (dipakai index.html dan uji)
 ├── tests/cuti-logika.test.mjs      node --test
-├── index.html                      tema asli (referensi, tidak di-deploy)
+├── docs/tema/index.html            tema asli (referensi)
 ├── .gitignore
 └── README.md
 ```
