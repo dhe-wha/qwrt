@@ -6,8 +6,13 @@ Tanggal: 2026-12-06
 
 Dedi butuh web pribadi untuk membuat pengajuan cuti staf. Sumber data staf
 adalah Supabase lokal Bioku (WSL). Datanya disalin ke Supabase cloud pribadi
-(`fergturaafsmuqjuamsq`), dan web-nya disimpan di GitHub. Web ini terpisah dari
+(proyek khusus `qwrt`, `plfxxbsolmahgcteptaq`), dan web-nya disimpan di GitHub. Web ini terpisah dari
 aplikasi HRGA Bioku.
+
+**Perubahan 2026-12-06:** semula memakai proyek `fergturaafsmuqjuamsq`, yang juga
+dipakai aplikasi payslip dengan login OTP karyawan. Pindah ke proyek baru `qwrt`
+karena pengaturan Auth dan tabel `auth.users` berlaku untuk seluruh proyek, sehingga
+mengubahnya bisa mengganggu payslip. Isolasi skema `cuti_staf` tetap dipertahankan.
 
 ## Tujuan
 

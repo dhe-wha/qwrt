@@ -107,7 +107,7 @@ git commit -m "feat(cloud): skema cuti_staf terisolasi dengan RLS"
 
 **Interfaces:**
 - Consumes: tabel `cuti_staf.staf`, `cuti_staf.hak_cuti` (Task 1).
-- Produces: perintah `bash sinkron/sinkron-staf.sh [--kering]`. Env dari `~/.config/cuti-staf/env`: `CLOUD_URL=https://fergturaafsmuqjuamsq.supabase.co`, `CLOUD_SERVICE_KEY=...`.
+- Produces: perintah `bash sinkron/sinkron-staf.sh [--kering]`. Env dari `~/.config/cuti-staf/env`: `CLOUD_URL=https://plfxxbsolmahgcteptaq.supabase.co`, `CLOUD_SERVICE_KEY=...`.
 
 - [ ] **Step 1: Tulis mode `--kering` dulu**
 
@@ -198,7 +198,7 @@ git commit -m "feat(web): logika hitung hari, saring staf, periksa saldo"
 
 **Interfaces:**
 - Consumes: `CutiLogika` (Task 3); tabel/view `cuti_staf` (Task 1).
-- Konstanta di HTML: `SUPABASE_URL='https://fergturaafsmuqjuamsq.supabase.co'`, `SUPABASE_ANON='<diisi saat Step 1 dari dashboard Settings → API>'` — nilai nyata, bukan placeholder, sebelum commit.
+- Konstanta di HTML: `SUPABASE_URL='https://plfxxbsolmahgcteptaq.supabase.co'`, `SUPABASE_ANON='<diisi saat Step 1 dari dashboard Settings → API>'` — nilai nyata, bukan placeholder, sebelum commit.
 - Client: `supabase.createClient(SUPABASE_URL, SUPABASE_ANON, { db: { schema: 'cuti_staf' } })`.
 
 - [ ] **Step 1: Kerangka + login**

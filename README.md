@@ -1,7 +1,7 @@
 # Cuti Staf
 
 Web pribadi untuk mencatat pengajuan cuti staf. Data staf disalin dari Supabase lokal
-HRGA Bioku (WSL) ke Supabase cloud, di skema terpisah `cuti_staf`. Pengajuan cuti hanya
+HRGA Bioku (WSL) ke Supabase cloud (proyek khusus `qwrt`), di skema terpisah `cuti_staf`. Pengajuan cuti hanya
 tersimpan di cloud dan tidak dikirim balik ke Bioku.
 
 ```
@@ -27,13 +27,10 @@ Uji ini tidak meninggalkan data apa pun.
 ### 2. Pengaturan dashboard
 
 1. Settings → Data API → Exposed schemas: **tambahkan** `cuti_staf`. Jangan hapus yang sudah ada.
-2. Authentication → Sign In / Providers → Email. Pengaturan ini berlaku untuk **seluruh
-   proyek**, termasuk aplikasi lain yang memakai proyek yang sama:
-   - "Confirm email" harus **tetap menyala**. Inilah yang mencegah orang lain mendaftar
-     dengan email Anda lalu masuk ke web ini.
-   - Matikan "Allow new users to sign up" **hanya** kalau aplikasi lain di proyek ini
-     tidak butuh pendaftaran. Kalau butuh, biarkan menyala. Web ini tetap aman karena
-     hanya email di tabel `cuti_staf.pengguna` yang bisa membaca data.
+2. Authentication → Sign In / Providers → Email: matikan "Allow new users to sign up" dan
+   biarkan "Confirm email" menyala. Aman, karena proyek `qwrt` khusus untuk web cuti ini.
+   **Jangan** pakai proyek payslip: pengaturan Auth berlaku untuk seluruh proyek dan
+   bisa mengganggu OTP karyawan.
 3. Authentication → Users → Add user: buat akun login (email + password), centang auto confirm.
 4. SQL Editor: daftarkan email itu sebagai pengguna web ini:
    `insert into cuti_staf.pengguna(email) values ('email-login-anda');`

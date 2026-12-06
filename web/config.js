@@ -4,6 +4,6 @@
    Ambil dari: Supabase Dashboard → Project Settings → API Keys → "anon public"
    (kunci lama, diawali eyJ) atau "publishable" (kunci baru, diawali sb_publishable_). */
 window.CUTI_CONFIG = {
-  SUPABASE_URL: 'https://fergturaafsmuqjuamsq.supabase.co',
+  SUPABASE_URL: 'https://plfxxbsolmahgcteptaq.supabase.co',
   SUPABASE_ANON: '',
 };
