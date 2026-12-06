@@ -18,7 +18,8 @@ cat > "$tmp/bin/curl" <<'SH'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >> "$CURL_LOG"; echo "---" >> "$CURL_LOG"
 cat >/dev/null
-for a in "$@"; do [ "$a" = "-D" ] && { echo "content-range: 0-0/1"; break; }; done
+n=1; case "$*" in *riwayat_bioku*) n="${CLOUD_JUMLAH_RIWAYAT:-1}" ;; esac
+for a in "$@"; do [ "$a" = "-D" ] && { echo "content-range: 0-0/$n"; break; }; done
 exit 0
 SH
 chmod +x "$tmp/bin/docker" "$tmp/bin/curl"
@@ -34,4 +35,11 @@ uji() {  # uji <kunci> <harus-ada-Authorization: ya|tidak>
 }
 uji "eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.abc" ya
 uji "sb_secret_AbCdEf0123456789" tidak
+# staf & saldo cocok, hanya riwayat di cloud kurang → harus GAGAL, bukan OK
+printf 'CLOUD_URL=https://contoh.supabase.co
+CLOUD_SERVICE_KEY=sb_secret_X
+' > "$tmp/env"; chmod 600 "$tmp/env"
+out="$(PATH="$tmp/bin:$PATH" CURL_LOG="$tmp/log" CLOUD_JUMLAH_RIWAYAT=0 ENV_FILE="$tmp/env" bash "$dir/../sinkron-staf.sh" 2>&1)"; kode=$?
+[ "$kode" -ne 0 ] && grep -q "^GAGAL:" <<<"$out" || { echo "GAGAL: jumlah cloud kurang tidak terdeteksi (exit $kode): $out"; gagal=1; }
+grep -q "missing" <<<"$out" && { echo "GAGAL: galat sintaks di skrip: $out"; gagal=1; }
 [ "$gagal" -eq 0 ] && echo "UJI KUNCI LULUS" || exit 1

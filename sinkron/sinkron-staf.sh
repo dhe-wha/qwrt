@@ -117,7 +117,8 @@ C_SALDO="$(hitung_cloud saldo_bioku)"
 C_RIWAYAT="$(hitung_cloud riwayat_bioku)"
 
 # Cloud boleh punya lebih (staf yang sudah dihapus dari Bioku tetap disimpan), tidak boleh kurang.
-if [ -z "$C_STAF" ] || [ "$C_STAF" -lt "$N_STAF" ] || [ -z "$C_SALDO" ] || [ "$C_SALDO" -lt "$N_SALDO" ] \n   || [ -z "$C_RIWAYAT" ] || [ "$C_RIWAYAT" -lt "$N_RIWAYAT" ]; then
+if [ -z "$C_STAF" ] || [ "$C_STAF" -lt "$N_STAF" ] || [ -z "$C_SALDO" ] || [ "$C_SALDO" -lt "$N_SALDO" ] \
+   || [ -z "$C_RIWAYAT" ] || [ "$C_RIWAYAT" -lt "$N_RIWAYAT" ]; then
   echo "GAGAL: lokal staf $N_STAF / saldo $N_SALDO / riwayat $N_RIWAYAT, cloud staf ${C_STAF:-?} / saldo ${C_SALDO:-?} / riwayat ${C_RIWAYAT:-?}" >&2
   exit 1
 fi
