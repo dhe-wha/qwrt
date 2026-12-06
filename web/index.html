@@ -517,6 +517,28 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}
 .mbtn:hover{background:rgba(255,255,255,.16)}
 .mbtn.bad{color:#fca5a5}
 .mbtn.ya{background:#ef4444;border-color:transparent;color:#fff}
+.mbtn svg.i{width:14px;height:14px;vertical-align:-2px}
+.pbtn.sek{background:rgba(255,255,255,.1);box-shadow:none}
+.tombol3{display:flex;gap:10px;flex-wrap:wrap}.tombol3 .pbtn{flex:1;min-width:150px}
+.saldo .sisa.minus b{color:#fca5a5}
+.kosong.kecil{padding:10px;text-align:left}
+.tbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}
+.tg2{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 2px;border-radius:12px;cursor:pointer;
+  background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:11px;color:var(--mut);transition:background .2s,border-color .2s}
+.tg2 input{position:absolute;opacity:0;pointer-events:none}
+.tg2 b{font-size:16px;color:#fff}
+.tg2.on{background:rgba(91,92,255,.25);border-color:rgba(139,107,255,.7);color:#fff}
+.tg2.mg small:first-child{color:#fca5a5}
+.modal{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:20px;background:rgba(3,5,12,.62);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.modal .kotak{width:min(960px,100%);height:min(94vh,1200px);display:flex;flex-direction:column;border-radius:24px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(60,54,72,.97),rgba(30,27,40,.98));border:1px solid rgba(255,255,255,.14);
+  box-shadow:0 40px 90px -25px #000;animation:enter .35s var(--ease) both}
+.modal .kepala{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.1)}
+.modal .kepala b{flex:1;font-size:14.5px}
+.aksi-m{display:flex;gap:8px}
+.modal iframe{flex:1;width:100%;border:0;background:#d9d9e0}
 
 /* layar login / pesan penuh */
 .layar{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:20px}
@@ -610,11 +632,20 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}
 </div>
 <div id="tip"></div>
 
+<!-- popup form & kartu cuti -->
+<div class="modal hide" id="modal" role="dialog" aria-modal="true" aria-labelledby="mJudul">
+  <div class="kotak">
+    <div class="kepala"><b id="mJudul"></b><div id="mAksi" class="aksi-m"></div><button class="mbtn" id="mTutup" type="button">Tutup</button></div>
+    <iframe id="mFrame" title="Pratinjau form dan kartu cuti"></iframe>
+  </div>
+</div>
+
 <!-- versi dikunci + SRI: rilis CDN yang berubah tidak akan dijalankan. Saat menaikkan versi, hitung ulang hash:
      curl -sL URL | openssl dgst -sha384 -binary | openssl base64 -A -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script src="config.js"></script>
 <script src="cuti-logika.js"></script>
+<script src="kartu-cuti.js"></script>
 <script>
 'use strict';
 // =================== ikon (garis 24x24, dari tema) ===================
@@ -630,6 +661,8 @@ const P = {
   power:'<path d="M18.4 6.6a9 9 0 1 1-12.8 0M12 2v10"/>',
   check:'<path d="M5 12.5 10 17 19 7"/>',
   filter:'<path d="M22 3H2l8 9.46V19l4 2v-8.54z"/>',
+  printer:'<path d="M6 9V2.5h12V9M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7.5" rx="1"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
 };
 const ic = (n, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 const $ = s => document.querySelector(s);
@@ -690,47 +723,109 @@ async function mulai() {
 async function keluar() { if (sb) await sb.auth.signOut(); location.reload(); }
 
 // =================== data ===================
-const DATA = { staf: [], saldo: new Map(), cuti: [], riwayat: [] };
+const K = window.KartuCuti;
+const DATA = { staf: [], stafMap: new Map(), saldo: new Map(), cuti: [], riwayat: [], periodeBioku: [], periodeWeb: [],
+  tipe: [], tipeMap: new Map(), pt: new Map(), ttd: new Map(), atur: {} };
 
 async function muatData() {
   // semua lewat halaman + urutan tetap: satu permintaan bisa terpotong diam-diam di 1000 baris
-  const [rs, rv, rc, rr] = await Promise.all([
-    L.ambilSemua((a, b) => sb.from('staf').select('no_karyawan,nik,nama,perusahaan,departemen,jabatan,tgl_join,status,disinkron_pada')
-      .order('nama').order('no_karyawan').range(a, b)),
-    L.ambilSemua((a, b) => sb.from('v_saldo_cuti')
-      .select('no_karyawan,hak,terpakai_bioku,terpakai_web,sisa,awal_berlaku,hangus_berikutnya,disinkron_pada')
-      .order('no_karyawan').range(a, b)),
-    L.ambilSemua((a, b) => sb.from('pengajuan_cuti').select('*, staf(nama,nik)')
-      .order('mulai', { ascending: false }).order('id', { ascending: false }).range(a, b)),
-    // riwayat cuti staf dari Bioku: hanya dilihat, tidak bisa diubah dari web
-    L.ambilSemua((a, b) => sb.from('riwayat_bioku')
-      .select('id,no_karyawan,tgl_pengajuan,kode_tipe,nama_tipe,mulai,sampai,jumlah_hari,keterangan,delegasi,status')
-      .order('id').range(a, b)),
+  const ambil = (tabel, kolom, urut) => L.ambilSemua((a, b) => {
+    let q = sb.from(tabel).select(kolom);
+    urut.forEach(([c, naik]) => { q = q.order(c, { ascending: naik !== false }); });
+    return q.range(a, b);
+  });
+  const h = await Promise.all([
+    ambil('staf', '*', [['nama'], ['no_karyawan']]),
+    ambil('v_saldo_cuti', 'no_karyawan,hak,terpakai,sisa,awal_berlaku,sisa_bioku,disinkron_pada', [['no_karyawan']]),
+    ambil('pengajuan_cuti', '*', [['mulai', false], ['id', false]]),
+    ambil('riwayat_bioku', '*', [['id']]),
+    ambil('periode_bioku', '*', [['awal'], ['id']]),
+    ambil('periode_web', '*', [['awal'], ['id']]),
+    ambil('tipe_cuti', '*', [['kode']]),
+    ambil('perusahaan', '*', [['kode']]),
+    ambil('penandatangan', '*', [['perusahaan'], ['level']]),
+    ambil('pengaturan', '*', [['kunci']]),
   ]);
-  const err = rs.error || rv.error || rc.error || rr.error;
-  if (err) { toast2('Gagal memuat data: ' + err.message); return; }
-  DATA.staf = rs.data;
-  DATA.saldo = new Map(rv.data.map(r => [r.no_karyawan, r]));
-  DATA.cuti = rc.data;
-  DATA.riwayat = rr.data;
+  const err = h.find(x => x.error);
+  if (err) { toast2('Gagal memuat data: ' + err.error.message); return; }
+  const [rs, rv, rc, rr, rpb, rpw, rt, rpt, rtt, ra] = h.map(x => x.data);
+  DATA.staf = rs; DATA.stafMap = new Map(rs.map(s => [s.no_karyawan, s]));
+  DATA.saldo = new Map(rv.map(r => [r.no_karyawan, r]));
+  DATA.cuti = rc; DATA.riwayat = rr; DATA.periodeBioku = rpb; DATA.periodeWeb = rpw;
+  DATA.tipe = rt; DATA.tipeMap = new Map(rt.map(t => [t.kode, t]));
+  DATA.pt = new Map(rpt.map(p => [p.kode, p.nama]));
+  DATA.ttd = new Map(rtt.map(t => [t.perusahaan + '|' + t.level, t.nama]));
+  DATA.atur = Object.fromEntries(ra.map(r => [r.kunci, r.nilai || '']));
   const akhir = DATA.staf.reduce((a, s) => (s.disinkron_pada > a ? s.disinkron_pada : a), '');
   $('#nStaf').textContent = `${DATA.staf.filter(s => s.status === 'Aktif').length} staf aktif`;
   $('#tglSinkron').textContent = akhir ? 'sinkron ' + L.formatTanggal(akhir) : 'belum pernah sinkron';
   render();
 }
 
-// Sisa cuti tahunan (CT) = sisa menurut Bioku saat sinkron − Tahunan aktif di web sejak awal periode berlaku.
-function saldoDari(no) {
-  const r = DATA.saldo.get(no);
-  if (!r) return { hak: 0, terpakai_bioku: 0, terpakai_web: 0, sisa: 0, kosong: true };
-  return { ...r, kosong: !r.awal_berlaku };
+const tipeNama = k => DATA.tipeMap.get(k)?.nama || null;
+const KCTX = () => ({ hariIni: hariIni(), tipeNama });
+const kunciDari = s => (s && s.kunci) || 'KRY:' + (s && s.no_karyawan);
+const urutMulai = (a, b) => (a.mulai ? (b.mulai ? a.mulai.localeCompare(b.mulai) : -1) : (b.mulai ? 1 : 0));
+
+/* Data kartu cuti satu staf: periode Bioku + periode web, dan seluruh pengajuan (riwayat Bioku dari
+   semua nomor milik orang yang sama + pengajuan web), persis seperti yang dimuat kartu di Bioku. */
+function kartuData(no) {
+  const s = DATA.stafMap.get(no);
+  if (!s) return null;
+  const kunci = kunciDari(s);
+  const nomor = new Set(DATA.staf.filter(x => kunciDari(x) === kunci).map(x => x.no_karyawan));
+  const periode = [
+    ...DATA.periodeBioku.filter(p => p.kunci === kunci),
+    ...DATA.periodeWeb.filter(p => p.kunci === kunci).map(p => ({ ...p, web: true })),
+  ].sort((a, b) => (a.awal || '').localeCompare(b.awal || ''));
+  const ajuan = [
+    ...DATA.riwayat.filter(r => r.kunci === kunci).map(r => ({ id: 'b' + r.id, no_karyawan: r.no_karyawan, type_cuti: r.kode_tipe,
+      mulai: r.mulai, sampai: r.sampai, jumlah_hari: r.jumlah_hari, keterangan: r.keterangan, status: r.status,
+      tgl_matang: r.tgl_matang, tgl_pengajuan: r.tgl_pengajuan })),
+    ...DATA.cuti.filter(c => nomor.has(c.no_karyawan)).map(c => ({ id: 'w' + c.id, no_karyawan: c.no_karyawan, type_cuti: c.type_cuti,
+      mulai: c.mulai, sampai: c.sampai, jumlah_hari: c.jumlah_hari, keterangan: c.keterangan, status: c.status,
+      tgl_matang: null, tgl_pengajuan: c.tgl_pengajuan })),
+  ].sort(urutMulai);
+  const pt = DATA.pt.get(s.perusahaan);
+  return {
+    kry: { ...s, level_karyawan: 'Staf' }, periode, ajuan,
+    lama: s.nik_kartu ? { nik: s.nik_kartu, masuk: s.masuk_kartu } : null,
+    utuh: s.utuh !== false, no: s.no_karyawan,
+    ptNama: pt ? 'PT ' + pt : s.perusahaan, bagian: s.bagian_nama || s.departemen || '',
+    dibuat: { nama: DATA.atur.kartu_dibuat_nama || '', jabatan: DATA.atur.kartu_dibuat_jabatan || '' },
+    diperiksa: { nama: DATA.atur.kartu_diperiksa_nama || '', jabatan: DATA.atur.kartu_diperiksa_jabatan || '' },
+  };
+}
+// Pengajuan lain NOMOR yang sama (bukan seluruh kunci), belum batal — untuk "Pengajuan Cuti Sebelumnya".
+function riwayatSebelum(no) {
+  return [
+    ...DATA.riwayat.filter(r => r.no_karyawan === no && r.status !== 'batal' && r.mulai)
+      .map(r => ({ id: 'b' + r.id, mulai: r.mulai, sampai: r.sampai, jumlah_hari: r.jumlah_hari })),
+    ...DATA.cuti.filter(c => c.no_karyawan === no && c.status !== 'batal' && c.mulai)
+      .map(c => ({ id: 'w' + c.id, mulai: c.mulai, sampai: c.sampai, jumlah_hari: c.jumlah_hari })),
+  ];
+}
+/* HTML form + kartu untuk satu pengajuan. e: { id ('w12'/'b3'/null), no_karyawan, ... } */
+function dokumenCuti(e) {
+  const s = DATA.stafMap.get(e.no_karyawan) || {};
+  const kd = kartuData(e.no_karyawan);
+  if (kd && e.lokal) {   // pengajuan yang sedang diisi ikut tergambar di kartu (belum tentu tersimpan)
+    kd.ajuan = kd.ajuan.filter(a => a.id !== e.id).concat([{ id: e.id || 'baru', no_karyawan: e.no_karyawan,
+      type_cuti: e.type_cuti, mulai: e.mulai, sampai: e.sampai, jumlah_hari: e.jumlah_hari, keterangan: e.keterangan,
+      status: e.status, tgl_matang: null, tgl_pengajuan: e.tgl_pengajuan }]).sort(urutMulai);
+  }
+  const nilai = K.formNilai({ e, k: s, ptNama: DATA.pt.get(s.perusahaan) || '',
+    ttd: { 'HR-GA': DATA.ttd.get(s.perusahaan + '|HR-GA') || '', 'Direktur': DATA.ttd.get(s.perusahaan + '|Direktur') || '' },
+    riwayat: riwayatSebelum(e.no_karyawan), lama: kd && kd.lama });
+  return K.formDenganKartu(nilai, kd, e.mulai, KCTX());
 }
 
 // =================== kerangka (sidebar tema) ===================
 const MENU = [
-  { k: 'pengajuan', l: 'Pengajuan Cuti', i: 'plus', acts: ['refresh'] },
-  { k: 'daftar', l: 'Daftar Pengajuan', i: 'file', acts: ['refresh'] },
-  { k: 'staf', l: 'Data Staf', i: 'users', acts: ['refresh'] },
+  { k: 'pengajuan', l: 'Pengajuan Cuti', i: 'plus' },
+  { k: 'daftar', l: 'Daftar Pengajuan', i: 'file' },
+  { k: 'staf', l: 'Data Staf', i: 'users' },
+  { k: 'setting', l: 'Setting', i: 'gear' },
 ];
 let active = localStorage.getItem('cs.active');
 if (!MENU.some(m => m.k === active)) active = 'pengajuan';
@@ -765,10 +860,11 @@ function bangunShell() {
   });
   $('#keluar').addEventListener('click', keluar);
   $('#keluar2').addEventListener('click', keluar);
-  $('#railMain').addEventListener('click', () => pilih('pengajuan'));
+  $('#railMain').addEventListener('click', () => { formBaru(); pilih('pengajuan'); });
   [$('#muatUlang'), $('#tuneBtn')].forEach(b => b.addEventListener('click', () => muatData().then(() => toast2('Data dimuat ulang.'))));
   $('#acts').addEventListener('click', e => { if (e.target.closest('[data-act="muat"]')) muatData().then(() => toast2('Data dimuat ulang.')); });
   addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !$('#modal').classList.contains('hide')) { tutupModal(); return; }
     if (!(e.ctrlKey || e.metaKey)) return;
     const k = e.key.toLowerCase();
     if (k === 'k') { e.preventDefault(); if (shut()) toggleShut(false); setTimeout(() => $('#q').focus(), 350); }
@@ -788,6 +884,14 @@ function bangunShell() {
     tip.classList.add('show');
   });
   side.addEventListener('mouseleave', () => tip.classList.remove('show'));
+
+  $('#mTutup').addEventListener('click', tutupModal);
+  $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') tutupModal(); });
+  $('#mAksi').addEventListener('click', async e => {
+    const b = e.target.closest('[data-m]'); if (!b) return;
+    if (b.dataset.m === 'print') return printForm();
+    if (await simpanForm()) $('#mFrame').srcdoc = dokumenCuti(formKeE(UI.form));
+  });
 
   pilih(active, true);
   requestAnimationFrame(() => { place(); requestAnimationFrame(() => side.classList.remove('boot')); });
@@ -821,14 +925,29 @@ function pilih(k, first) {
   render(first);
 }
 
+// =================== popup form & kartu ===================
+/* opsi: { judul, html, bisaUbah } — bisaUbah menampilkan Simpan & Print (pengajuan yang sedang diisi). */
+function bukaModal({ judul, html, bisaUbah }) {
+  $('#mJudul').textContent = judul;
+  $('#mAksi').innerHTML = bisaUbah
+    ? `<button class="mbtn" data-m="simpan">${ic('check')} Simpan</button><button class="mbtn ya" data-m="print">${ic('printer')} Print</button>`
+    : '';
+  $('#mFrame').srcdoc = html;
+  $('#modal').classList.remove('hide');
+}
+function tutupModal() { $('#modal').classList.add('hide'); $('#mFrame').srcdoc = ''; }
+
 // =================== halaman ===================
+const hariIni = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const formKosong = () => ({ id: null, no: '', cari: '', tgl_pengajuan: hariIni(), type_cuti: 'CT', mulai: '', sampai: '', tanggal: [],
+  keterangan: '', delegasi: '', no_telp: '', catatan_hrd: '', status: 'draft', saldo_awal: 0, sisa_saldo: 0, asli_hari: null });
 const UI = {  // keadaan isian yang bertahan saat data dimuat ulang
-  form: { no: '', cari: '', tgl_pengajuan: '', type_cuti: 'Tahunan', mulai: '', sampai: '', keterangan: '', delegasi: '', no_telp: '' },
+  form: formKosong(),
   daftar: { cari: '', tahun: String(new Date().getFullYear()), status: 'aktif', sumber: '' },
   staf: { cari: '', status: 'Aktif' },
+  setting: { no: '' },
 };
-const hariIni = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-UI.form.tgl_pengajuan = hariIni();
+function formBaru() { UI.form = formKosong(); }
 
 let shownKey = null;
 function render(first) {
@@ -839,37 +958,128 @@ function render(first) {
   const pg = document.createElement('div');
   pg.className = 'page' + (baru && !first ? ' in' : '');
   pagesEl.appendChild(pg);
-  ({ pengajuan: halPengajuan, daftar: halDaftar, staf: halStaf })[active](pg);
+  ({ pengajuan: halPengajuan, daftar: halDaftar, staf: halStaf, setting: halSetting })[active](pg);
 }
 
 // ---------- Pengajuan Cuti ----------
+let saldoToken = 0;
+async function hitungSaldo() {
+  const f = UI.form, s = DATA.stafMap.get(f.no), token = ++saldoToken;
+  if (!s || !K.pakaiSaldo(f.type_cuti)) { f.saldo_awal = 0; f.sisa_saldo = 0; return; }
+  const tgl = f.mulai || f.tgl_pengajuan || hariIni();     // saldo PADA tanggal mulai cutinya, bukan hari ini
+  const { data, error } = await sb.rpc('saldo_pada', { p_no_karyawan: f.no, p_tanggal: tgl, p_abaikan: f.id || null, p_tipe: f.type_cuti });
+  if (token !== saldoToken) return;                         // jawaban lama, sudah ada pertanyaan yang lebih baru
+  if (error) { toast2('Saldo tidak bisa dihitung: ' + error.message); return; }
+  const mentah = data && data[0] ? Number(data[0].saldo) : 0;
+  f.saldo_awal = K.saldoForm({ saldo: mentah, staf: true, tipe: f.type_cuti, periode: (kartuData(f.no) || {}).periode, tgl });
+  f.sisa_saldo = f.saldo_awal - f.tanggal.length;
+}
+function formKeE(f, status) {
+  const r = K.rentangTerpakai(f.tanggal) || {};
+  return { id: f.id ? 'w' + f.id : null, no_karyawan: f.no, tgl_pengajuan: f.tgl_pengajuan, type_cuti: f.type_cuti,
+    mulai: r.mulai || null, sampai: r.sampai || null, jumlah_hari: f.tanggal.length, tanggal_cuti: f.tanggal,
+    keterangan: f.keterangan, delegasi: f.delegasi, no_telp: f.no_telp, catatan_hrd: f.catatan_hrd,
+    saldo_awal: f.saldo_awal, sisa_saldo: f.sisa_saldo, status: status || f.status, lokal: true };
+}
+function masalahForm(f) {
+  if (!DATA.stafMap.get(f.no)) return 'Pilih staf dari daftar.';
+  if (!DATA.tipeMap.get(f.type_cuti)) return 'Pilih tipe cuti.';
+  if (!f.tanggal.length) return 'Centang minimal satu tanggal cuti.';
+  const j = K.cekJatah(jatahTipe(f.type_cuti), f.tanggal.length, f.asli_hari);
+  if (j && j.tolak) return j.pesan;
+  return null;
+}
+const jatahTipe = k => { const t = DATA.tipeMap.get(k); return t ? { jatah: t.jatah_hari, nama: t.nama } : null; };
+
+async function simpanForm(statusBaru, diam) {
+  const f = UI.form;
+  const m = masalahForm(f);
+  if (m) { toast2('Belum bisa disimpan: ' + m); return false; }
+  const e = formKeE(f, statusBaru);
+  const row = { no_karyawan: f.no, tgl_pengajuan: f.tgl_pengajuan || hariIni(), type_cuti: f.type_cuti,
+    mulai: e.mulai, sampai: e.sampai, jumlah_hari: f.tanggal.length, tanggal_cuti: f.tanggal.slice().sort(),
+    keterangan: f.keterangan.trim() || null, delegasi: f.delegasi.trim() || null, no_telp: f.no_telp.trim() || null,
+    catatan_hrd: f.catatan_hrd.trim() || null, saldo_awal: f.saldo_awal, sisa_saldo: f.sisa_saldo,
+    status: e.status, diubah_pada: new Date().toISOString() };
+  const q = f.id ? sb.from('pengajuan_cuti').update(row).eq('id', f.id) : sb.from('pengajuan_cuti').insert(row);
+  const { data, error } = await q.select('id').single();
+  if (error) { toast2('Belum bisa disimpan: ' + error.message); return false; }
+  f.id = data.id; f.status = row.status; f.asli_hari = row.jumlah_hari;
+  if (!diam) toast2('Pengajuan cuti tersimpan.');
+  await muatData();
+  return true;
+}
+/* Print: jendela cetak dibuka LANGSUNG dari klik, tanpa await sebelumnya (peramban menolak membuka
+   kotak cetak kalau jedanya jauh dari klik). Status naik ke 'dicetak' di kertasnya, lalu disimpan SESUDAH mencetak. */
+function printForm() {
+  const f = UI.form;
+  const m = masalahForm(f);
+  if (m) { toast2('Belum bisa dicetak: ' + m); return; }
+  const status = f.status === 'draft' ? 'dicetak' : f.status;
+  const html = dokumenCuti(formKeE(f, status));
+  const w = window.open('', '_blank');
+  if (!w) { toast2('Peramban memblokir jendela cetak. Izinkan pop-up untuk situs ini, lalu tekan Print lagi.'); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+  w.focus(); w.print();
+  simpanForm(status, true).then(ok => { if (ok) toast2('Tercetak dan tersimpan (status: dicetak).'); });
+}
+function lihatForm() {
+  const f = UI.form;
+  if (!DATA.stafMap.get(f.no)) { toast2('Pilih staf dulu.'); return; }
+  const s = DATA.stafMap.get(f.no);
+  bukaModal({ judul: 'Form & Kartu Cuti — ' + s.nama, html: dokumenCuti(formKeE(f)), bisaUbah: true });
+}
+function bukaEdit(id) {
+  const c = DATA.cuti.find(x => x.id === id);
+  if (!c) return;
+  const tgl = Array.isArray(c.tanggal_cuti) && c.tanggal_cuti.length ? c.tanggal_cuti.slice() : K.tanggalRentang(c.mulai, c.sampai);
+  UI.form = { id: c.id, no: c.no_karyawan, cari: DATA.stafMap.get(c.no_karyawan)?.nama || c.no_karyawan,
+    tgl_pengajuan: c.tgl_pengajuan || hariIni(), type_cuti: c.type_cuti, mulai: c.mulai || '', sampai: c.sampai || '', tanggal: tgl,
+    keterangan: c.keterangan || '', delegasi: c.delegasi || '', no_telp: c.no_telp || '', catatan_hrd: c.catatan_hrd || '',
+    status: c.status, saldo_awal: c.saldo_awal || 0, sisa_saldo: c.sisa_saldo || 0, asli_hari: c.jumlah_hari };
+  pilih('pengajuan');
+}
+
+const HARI_PENDEK = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 function halPengajuan(pg) {
   const f = UI.form;
+  const s = DATA.stafMap.get(f.no);
+  const tipeList = K.tipeBoleh(DATA.tipe, s?.jk);
+  if (f.type_cuti && !tipeList.some(t => t.kode === f.type_cuti) && DATA.tipeMap.get(f.type_cuti)) tipeList.push(DATA.tipeMap.get(f.type_cuti));
+  const judul = f.id ? `Edit pengajuan #${f.id}` : 'Pengajuan baru';
   pg.innerHTML = `<div class="g">
-    <div class="c s7"><div class="hrow"><div><h3>Form Pengajuan Cuti</h3><div class="dsub">Hanya cuti Tahunan yang memotong saldo</div></div></div>
+    <div class="c s7"><div class="hrow"><div><h3>Form Pengajuan Cuti</h3><div class="dsub">${esc(judul)} · status <b>${esc(f.status)}</b></div></div>
+        <button class="mbtn" id="fBaru" type="button">${ic('plus')} Baru</button></div>
       <form id="fCuti" class="frm" autocomplete="off">
         <div class="fld2 full pick"><label for="fStaf">Staf</label>
-          <input id="fStaf" placeholder="Ketik nama, no karyawan, atau NIK..." value="${esc(f.cari)}">
+          <input id="fStaf" placeholder="Ketik nama, no karyawan, atau NIK..." value="${esc(f.cari)}" ${f.id ? 'disabled' : ''}>
           <div class="daftar hide" id="fStafList"></div></div>
-        <div class="fld2"><label for="fTglAju">Tanggal pengajuan</label><input id="fTglAju" type="date" value="${esc(f.tgl_pengajuan)}" required></div>
-        <div class="fld2"><label for="fTipe">Tipe cuti</label><select id="fTipe">${L.TIPE_CUTI.map(t => `<option${t === f.type_cuti ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
-        <div class="fld2"><label for="fMulai">Mulai</label><input id="fMulai" type="date" value="${esc(f.mulai)}" required></div>
-        <div class="fld2"><label for="fSampai">Sampai</label><input id="fSampai" type="date" value="${esc(f.sampai)}" required></div>
-        <div class="fld2"><label for="fJumlah">Jumlah hari</label><input id="fJumlah" readonly tabindex="-1"></div>
+        <div class="fld2"><label for="fTglAju">Tanggal pengajuan</label><input id="fTglAju" type="date" value="${esc(f.tgl_pengajuan)}"></div>
+        <div class="fld2"><label for="fTipe">Tipe cuti</label><select id="fTipe">${tipeList.map(t =>
+          `<option value="${esc(t.kode)}"${t.kode === f.type_cuti ? ' selected' : ''}>${esc(t.nama)}</option>`).join('')}</select></div>
+        <div class="fld2"><label for="fMulai">Mulai</label><input id="fMulai" type="date" value="${esc(f.mulai)}"></div>
+        <div class="fld2"><label for="fSampai">Sampai</label><input id="fSampai" type="date" value="${esc(f.sampai)}"></div>
+        <div class="fld2 full"><label>Tanggal cuti (centang hari yang diambil)</label><div id="fTanggal"></div></div>
         <div class="fld2"><label for="fTelp">No telp selama cuti</label><input id="fTelp" value="${esc(f.no_telp)}"></div>
-        <div class="fld2 full"><label for="fDelegasi">Delegasi tugas kepada</label><input id="fDelegasi" value="${esc(f.delegasi)}"></div>
+        <div class="fld2"><label for="fDelegasi">Delegasi tugas kepada</label><input id="fDelegasi" value="${esc(f.delegasi)}"></div>
         <div class="fld2 full"><label for="fKet">Keterangan</label><textarea id="fKet">${esc(f.keterangan)}</textarea></div>
-        <div class="full"><div class="pesan" id="fPesan"></div><button class="pbtn" id="fSimpan" type="submit">${ic('check')}Simpan Pengajuan</button></div>
+        <div class="fld2 full"><label for="fHrd">Catatan HRD</label><input id="fHrd" value="${esc(f.catatan_hrd)}"></div>
+        <div class="full"><div class="pesan" id="fPesan"></div>
+          <div class="tombol3">
+            <button class="pbtn" id="fSimpan" type="button">${ic('check')}Simpan</button>
+            <button class="pbtn sek" id="fLihat" type="button">${ic('file')}Lihat Form &amp; Kartu</button>
+            <button class="pbtn sek" id="fPrint" type="button">${ic('printer')}Print</button>
+          </div></div>
       </form></div>
     <div class="c s5" id="infoStaf"></div>
   </div>`;
 
+  // ----- pilih staf -----
   const cari = pg.querySelector('#fStaf'), list = pg.querySelector('#fStafList');
   const tampilDaftar = () => {
-    const aktif = DATA.staf.filter(s => s.status === 'Aktif');
-    const hasil = L.saringStaf(aktif, cari.value).slice(0, 50);
+    const hasil = L.saringStaf(DATA.staf.filter(x => x.status === 'Aktif'), cari.value).slice(0, 50);
     list.innerHTML = hasil.length
-      ? hasil.map(s => `<button type="button" data-no="${esc(s.no_karyawan)}">${esc(s.nama)}<small>${esc(s.no_karyawan)}${s.nik ? ' · ' + esc(s.nik) : ''}</small></button>`).join('')
+      ? hasil.map(x => `<button type="button" data-no="${esc(x.no_karyawan)}">${esc(x.nama)}<small>${esc(x.no_karyawan)}${x.nik ? ' · ' + esc(x.nik) : ''}</small></button>`).join('')
       : '<div class="kosong">Tidak ada staf aktif yang cocok</div>';
     list.classList.remove('hide');
   };
@@ -878,62 +1088,110 @@ function halPengajuan(pg) {
   cari.addEventListener('blur', () => setTimeout(() => list.classList.add('hide'), 150));
   list.addEventListener('mousedown', e => {
     const b = e.target.closest('[data-no]'); if (!b) return;
-    const s = DATA.staf.find(x => x.no_karyawan === b.dataset.no);
-    f.no = s.no_karyawan; f.cari = s.nama; cari.value = s.nama;
-    list.classList.add('hide'); perbarui();
+    const x = DATA.stafMap.get(b.dataset.no);
+    f.no = x.no_karyawan; f.cari = x.nama;
+    hitungSaldo().then(() => render());
   });
 
-  const peta = { fTglAju: 'tgl_pengajuan', fTipe: 'type_cuti', fMulai: 'mulai', fSampai: 'sampai', fTelp: 'no_telp', fDelegasi: 'delegasi', fKet: 'keterangan' };
-  Object.entries(peta).forEach(([id, k]) => pg.querySelector('#' + id).addEventListener('input', e => { f[k] = e.target.value; perbarui(); }));
+  // ----- isian -----
+  const peta = { fTglAju: 'tgl_pengajuan', fTelp: 'no_telp', fDelegasi: 'delegasi', fKet: 'keterangan', fHrd: 'catatan_hrd' };
+  Object.entries(peta).forEach(([id, k]) => pg.querySelector('#' + id).addEventListener('input', e => { f[k] = e.target.value; }));
+  pg.querySelector('#fTglAju').addEventListener('change', () => { if (!f.mulai) hitungSaldo().then(perbarui); });
+  pg.querySelector('#fTipe').addEventListener('change', e => { f.type_cuti = e.target.value; hitungSaldo().then(perbarui); perbarui(); });
+  const ubahRentang = () => {
+    const rentang = K.tanggalRentang(f.mulai, f.sampai);
+    const lama = new Set(f.tanggal);
+    // pilihan yang sudah dibuat dipertahankan selama masih di dalam rentang; baris baru: semua dicentang
+    f.tanggal = rentang.filter(t => !lama.size || lama.has(t));
+    if (!f.tanggal.length) f.tanggal = rentang.slice();
+    gambarTanggal(); hitungSaldo().then(perbarui); perbarui();
+  };
+  pg.querySelector('#fMulai').addEventListener('change', e => { f.mulai = e.target.value; ubahRentang(); });
+  pg.querySelector('#fSampai').addEventListener('change', e => { f.sampai = e.target.value; ubahRentang(); });
+
+  function gambarTanggal() {
+    const el = pg.querySelector('#fTanggal');
+    const rentang = K.tanggalRentang(f.mulai, f.sampai);
+    if (!rentang.length) { el.innerHTML = '<div class="kosong kecil">Isi tanggal mulai dan sampai; tiap tanggal di antaranya muncul di sini untuk dicentang.</div>'; return; }
+    const pilihan = new Set(f.tanggal);
+    el.innerHTML = `<div class="tbar"><button type="button" class="mbtn" data-t="semua">Centang semua</button>
+        <button type="button" class="mbtn" data-t="kosong">Kosongkan</button>
+        <span class="dsub">${pilihan.size} hari dicentang dari ${rentang.length} tanggal${rentang.length >= 92 ? ' · rentang dipotong 92 hari' : ''}</span></div>
+      <div class="tgrid">${rentang.map(t => {
+        const d = new Date(t + 'T00:00:00');
+        return `<label class="tg2${pilihan.has(t) ? ' on' : ''}${d.getDay() === 0 ? ' mg' : ''}"><input type="checkbox" data-tgl="${t}"${pilihan.has(t) ? ' checked' : ''}>
+          <small>${HARI_PENDEK[d.getDay()]}</small><b>${d.getDate()}</b><small>${L.formatTanggal(t).slice(3, 6)}</small></label>`;
+      }).join('')}</div>`;
+  }
+  pg.querySelector('#fTanggal').addEventListener('click', e => {
+    const b = e.target.closest('[data-t]');
+    if (b) { f.tanggal = b.dataset.t === 'semua' ? K.tanggalRentang(f.mulai, f.sampai) : []; }
+    else {
+      const c = e.target.closest('input[data-tgl]'); if (!c) return;
+      const t = c.dataset.tgl;
+      f.tanggal = c.checked ? f.tanggal.concat([t]) : f.tanggal.filter(x => x !== t);
+    }
+    f.sisa_saldo = K.pakaiSaldo(f.type_cuti) ? f.saldo_awal - f.tanggal.length : 0;
+    gambarTanggal(); perbarui();
+  });
 
   function perbarui() {
-    const s = DATA.staf.find(x => x.no_karyawan === f.no);
-    const sal = s ? saldoDari(s.no_karyawan) : null;
-    const cek = L.periksaPengajuan({ type_cuti: f.type_cuti, mulai: f.mulai, sampai: f.sampai, sisa: sal ? sal.sisa : 0 });
-    pg.querySelector('#fJumlah').value = cek.jumlah_hari ?? '';
-    const pesan = !s ? 'Pilih staf dari daftar.' : cek.pesan;
-    pg.querySelector('#fPesan').textContent = pesan;
-    pg.querySelector('#fSimpan').disabled = !s || !cek.ok;
-    pg.querySelector('#infoStaf').innerHTML = s ? `
-      <h3>${esc(s.nama)}</h3><div class="dsub">${esc(s.no_karyawan)}${s.nik ? ' · NIK ' + esc(s.nik) : ''}</div>
-      <div class="saldo"><div><small>HAK CT</small><b>${sal.hak}</b></div><div><small>TERPAKAI</small><b>${sal.terpakai_bioku + sal.terpakai_web}</b></div><div class="sisa"><small>SISA</small><b>${sal.sisa}</b></div></div>
-      ${sal.kosong
-        ? '<div class="pesan">Bioku tidak punya periode cuti tahunan yang berlaku untuk staf ini (dianggap 0).</div>'
-        : `<div class="dsub">Terpakai: ${sal.terpakai_bioku} di Bioku + ${sal.terpakai_web} di web. Periode berlaku sejak ${L.formatTanggal(sal.awal_berlaku)}${sal.hangus_berikutnya ? ', hangus berikutnya ' + L.formatTanggal(sal.hangus_berikutnya) : ''}. Sinkron ${L.formatTanggal(sal.disinkron_pada)}.</div>`}
+    const x = DATA.stafMap.get(f.no);
+    const m = masalahForm(f);
+    const j = K.cekJatah(jatahTipe(f.type_cuti), f.tanggal.length, f.asli_hari);
+    const pinjam = K.pakaiSaldo(f.type_cuti) && f.sisa_saldo < 0
+      ? `Sisa minus ${f.sisa_saldo}: cuti dipinjam di muka — terpotong sendiri begitu periode berikutnya matang.` : '';
+    pg.querySelector('#fPesan').textContent = m || (j && j.pesan) || pinjam;
+    pg.querySelector('#fPesan').classList.toggle('bad', !!m);
+    ['#fSimpan', '#fPrint'].forEach(id => { pg.querySelector(id).disabled = !!m; });
+    pg.querySelector('#fLihat').disabled = !x;
+    const sd = x ? DATA.saldo.get(x.no_karyawan) : null;
+    pg.querySelector('#infoStaf').innerHTML = x ? `
+      <h3>${esc(x.nama)}</h3><div class="dsub">${esc(x.no_karyawan)}${x.nik ? ' · NIK ' + esc(x.nik) : ''}</div>
+      <div class="saldo"><div><small>SALDO ${f.mulai ? 'PADA MULAI' : 'SAAT INI'}</small><b>${K.pakaiSaldo(f.type_cuti) ? f.saldo_awal : '-'}</b></div>
+        <div><small>DIAMBIL</small><b>${f.tanggal.length}</b></div>
+        <div class="sisa${f.sisa_saldo < 0 ? ' minus' : ''}"><small>SISA</small><b>${K.pakaiSaldo(f.type_cuti) ? f.sisa_saldo : '-'}</b></div></div>
+      ${K.pakaiSaldo(f.type_cuti) ? '' : `<div class="dsub">${esc(tipeNama(f.type_cuti) || f.type_cuti)} tidak memotong saldo cuti.</div>`}
       <div style="margin-top:10px">
-        <div class="kv"><span>Perusahaan</span><b>${esc(s.perusahaan || '-')}</b></div>
-        <div class="kv"><span>Departemen</span><b>${esc(s.departemen || '-')}</b></div>
-        <div class="kv"><span>Jabatan</span><b>${esc(s.jabatan || '-')}</b></div>
-        <div class="kv"><span>Tanggal masuk</span><b>${L.formatTanggal(s.tgl_join)}</b></div>
+        <div class="kv"><span>Sisa CT hari ini</span><b>${sd ? sd.sisa : 0}${sd && sd.sisa_bioku != null && sd.sisa_bioku !== sd.sisa ? ` <small class="m">(Bioku ${sd.sisa_bioku})</small>` : ''}</b></div>
+        <div class="kv"><span>Perusahaan</span><b>${esc(DATA.pt.get(x.perusahaan) || x.perusahaan || '-')}</b></div>
+        <div class="kv"><span>Departemen</span><b>${esc(x.departemen || '-')}</b></div>
+        <div class="kv"><span>Jabatan</span><b>${esc(x.jabatan || '-')}</b></div>
+        <div class="kv"><span>Atasan 1 / 2</span><b>${esc(K.proper(x.atasan_1_nama || '-'))} / ${esc(K.proper(x.atasan_2_nama || '-'))}</b></div>
+        <div class="kv"><span>Tanggal masuk</span><b>${L.formatTanggal(x.tgl_join)}</b></div>
       </div>`
-      : '<h3>Staf</h3><div class="kosong">Pilih staf untuk melihat sisa saldo cuti.</div>';
+      : '<h3>Staf</h3><div class="kosong">Pilih staf untuk melihat saldo cuti.</div>';
   }
-  perbarui();
+  gambarTanggal(); perbarui();
 
-  pg.querySelector('#fCuti').addEventListener('submit', async e => {
-    e.preventDefault();
-    const s = DATA.staf.find(x => x.no_karyawan === f.no);
-    const sal = s ? saldoDari(s.no_karyawan) : null;
-    const cek = L.periksaPengajuan({ type_cuti: f.type_cuti, mulai: f.mulai, sampai: f.sampai, sisa: sal ? sal.sisa : 0 });
-    if (!s || !cek.ok) return;
-    const tombol = pg.querySelector('#fSimpan'); tombol.disabled = true;
-    const { error } = await sb.from('pengajuan_cuti').insert({
-      no_karyawan: s.no_karyawan, tgl_pengajuan: f.tgl_pengajuan || hariIni(), type_cuti: f.type_cuti,
-      mulai: f.mulai, sampai: f.sampai, jumlah_hari: cek.jumlah_hari,
-      keterangan: f.keterangan.trim() || null, delegasi: f.delegasi.trim() || null, no_telp: f.no_telp.trim() || null,
-    });
-    if (error) { tombol.disabled = false; pg.querySelector('#fPesan').textContent = 'Gagal menyimpan: ' + error.message; return; }
-    toast2(`Pengajuan cuti ${s.nama} (${cek.jumlah_hari} hari) tersimpan.`);
-    UI.form = { no: '', cari: '', tgl_pengajuan: hariIni(), type_cuti: 'Tahunan', mulai: '', sampai: '', keterangan: '', delegasi: '', no_telp: '' };
-    await muatData();
-  });
+  pg.querySelector('#fBaru').addEventListener('click', () => { formBaru(); render(); });
+  pg.querySelector('#fSimpan').addEventListener('click', () => simpanForm());
+  pg.querySelector('#fPrint').addEventListener('click', printForm);
+  pg.querySelector('#fLihat').addEventListener('click', lihatForm);
 }
 
 // ---------- Daftar Pengajuan ----------
+function lihatBaris(sumber, id) {
+  let e, s;
+  if (sumber === 'web') {
+    const c = DATA.cuti.find(x => x.id === id); if (!c) return;
+    e = { ...c, id: 'w' + c.id, tanggal_cuti: c.tanggal_cuti || [] };
+    s = DATA.stafMap.get(c.no_karyawan);
+  } else {
+    const r = DATA.riwayat.find(x => x.id === id); if (!r) return;
+    // riwayat bisa milik nomor lama (Non Staf); kartunya milik staf dengan kunci yang sama
+    s = DATA.staf.find(x => x.no_karyawan === r.no_karyawan) || DATA.staf.find(x => kunciDari(x) === r.kunci);
+    e = { id: 'b' + r.id, no_karyawan: s ? s.no_karyawan : r.no_karyawan, tgl_pengajuan: r.tgl_pengajuan, type_cuti: r.kode_tipe,
+      mulai: r.mulai, sampai: r.sampai, jumlah_hari: r.jumlah_hari, tanggal_cuti: r.tanggal_cuti || [], keterangan: r.keterangan,
+      delegasi: r.delegasi, no_telp: '', catatan_hrd: '', saldo_awal: r.saldo_awal, sisa_saldo: r.sisa_saldo, status: r.status };
+  }
+  if (!s) { toast2('Data staf untuk pengajuan ini tidak ditemukan.'); return; }
+  bukaModal({ judul: `Form & Kartu Cuti — ${s.nama} (${sumber === 'web' ? 'Web' : 'Bioku'})`, html: dokumenCuti(e), bisaUbah: false });
+}
+
 function halDaftar(pg) {
   const u = UI.daftar;
-  const stafMap = new Map(DATA.staf.map(x => [x.no_karyawan, x]));
-  const semua = L.gabungPengajuan(DATA.cuti, DATA.riwayat, stafMap);
+  const semua = L.gabungPengajuan(DATA.cuti, DATA.riwayat, DATA.stafMap, tipeNama);
   const tahunAda = [...new Set([new Date().getFullYear(),
     ...semua.map(r => +String(r.mulai || r.tgl_pengajuan || '').slice(0, 4)).filter(Boolean)])].sort((a, b) => b - a);
   const chips = (id, pilihan, nilai) => `<div class="chips" id="${id}">${pilihan.map(([v, l]) =>
@@ -943,7 +1201,7 @@ function halDaftar(pg) {
       <label class="csearch">${ic('search')}<input id="dCari" placeholder="Cari nama, no karyawan, NIK..." value="${esc(u.cari)}"></label>
       <select id="dTahun" aria-label="Tahun"><option value="">Semua tahun</option>${tahunAda.map(t => `<option${String(t) === u.tahun ? ' selected' : ''}>${t}</option>`).join('')}</select>
       ${chips('dSumber', [['', 'Semua sumber'], ['web', 'Web'], ['bioku', 'Bioku']], u.sumber)}
-      ${chips('dStatus', [['aktif', 'Aktif'], ['batal', 'Batal'], ['', 'Semua']], u.status)}
+      ${chips('dStatus', [['aktif', 'Belum batal'], ['batal', 'Batal'], ['', 'Semua']], u.status)}
     </div>
     <div class="tblwrap" id="dTabel"></div></div></div>`;
 
@@ -954,42 +1212,39 @@ function halDaftar(pg) {
       ${rows.map(c => `<tr data-id="${c.id}" data-sumber="${c.sumber}">
         <td>${L.formatTanggal(c.tgl_pengajuan)}</td>
         <td><b>${esc(c.nama)}</b><div class="dsub">${esc(c.no_karyawan)}</div></td>
-        <td>${esc(c.tipe)}</td><td>${L.formatTanggal(c.mulai)}</td><td>${L.formatTanggal(c.sampai)}</td>
+        <td class="wrap">${esc(c.tipe)}</td><td>${L.formatTanggal(c.mulai)}</td><td>${L.formatTanggal(c.sampai)}</td>
         <td class="r">${c.jumlah_hari ?? '-'}</td>
         <td class="wrap m">${esc(c.keterangan || '')}${c.delegasi ? `<div class="dsub">Delegasi: ${esc(c.delegasi)}</div>` : ''}</td>
         <td><span class="st ${c.sumber === 'web' ? 'info' : 'mut'}">${c.sumber === 'web' ? 'Web' : 'Bioku'}</span></td>
         <td><span class="st ${c.batal ? 'mut' : 'ok'}">${esc(c.statusLabel)}</span></td>
-        <td class="aksi">${c.bisaBatal ? '<button class="mbtn bad" data-batal>Batalkan</button>' : ''}</td></tr>`).join('')}
+        <td class="aksi"><button class="mbtn" data-lihat>Lihat</button>${c.bisaEdit ? ' <button class="mbtn" data-edit>Edit</button>' : ''}${c.bisaBatal ? ' <button class="mbtn bad" data-batal>Batalkan</button>' : ''}</td></tr>`).join('')}
       </tbody></table>` : '<div class="kosong">Belum ada pengajuan yang cocok dengan saringan.</div>';
   };
   isi();
 
-  pg.querySelector('#dSumber').addEventListener('click', e => {
-    const b = e.target.closest('[data-v]'); if (!b) return;
-    u.sumber = b.dataset.v;
-    pg.querySelectorAll('#dSumber button').forEach(x => x.classList.toggle('on', x === b));
-    isi();
-  });
   pg.querySelector('#dCari').addEventListener('input', e => { u.cari = e.target.value; isi(); });
   pg.querySelector('#dTahun').addEventListener('change', e => { u.tahun = e.target.value; isi(); });
-  pg.querySelector('#dStatus').addEventListener('click', e => {
+  [['#dSumber', 'sumber'], ['#dStatus', 'status']].forEach(([sel, k]) => pg.querySelector(sel).addEventListener('click', e => {
     const b = e.target.closest('[data-v]'); if (!b) return;
-    u.status = b.dataset.v;
-    pg.querySelectorAll('#dStatus button').forEach(x => x.classList.toggle('on', x === b));
+    u[k] = b.dataset.v;
+    pg.querySelectorAll(sel + ' button').forEach(x => x.classList.toggle('on', x === b));
     isi();
-  });
-  // pembatalan dengan konfirmasi di baris itu sendiri (tanpa dialog peramban)
+  }));
+  // tombol per baris; pembatalan dengan konfirmasi di baris itu sendiri (tanpa dialog peramban)
   pg.querySelector('#dTabel').addEventListener('click', async e => {
-    const td = e.target.closest('td.aksi'); if (!td) return;
-    const id = +td.closest('tr').dataset.id;
+    const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+    const id = Number(tr.dataset.id), sumber = tr.dataset.sumber, td = tr.querySelector('td.aksi');
+    if (e.target.closest('[data-lihat]')) return lihatBaris(sumber, id);
+    if (e.target.closest('[data-edit]')) return bukaEdit(id);
     if (e.target.closest('[data-batal]')) {
+      td.dataset.asli = td.innerHTML;
       td.innerHTML = '<button class="mbtn ya" data-ya>Ya, batalkan</button> <button class="mbtn" data-tidak>Tidak</button>';
     } else if (e.target.closest('[data-tidak]')) {
-      td.innerHTML = '<button class="mbtn bad" data-batal>Batalkan</button>';
+      td.innerHTML = td.dataset.asli;
     } else if (e.target.closest('[data-ya]')) {
       td.innerHTML = '…';
-      const { error } = await sb.from('pengajuan_cuti').update({ status: 'batal' }).eq('id', id);
-      if (error) { toast2('Gagal membatalkan: ' + error.message); td.innerHTML = '<button class="mbtn bad" data-batal>Batalkan</button>'; return; }
+      const { error } = await sb.from('pengajuan_cuti').update({ status: 'batal', diubah_pada: new Date().toISOString() }).eq('id', id);
+      if (error) { toast2('Gagal membatalkan: ' + error.message); td.innerHTML = td.dataset.asli; return; }
       toast2('Pengajuan dibatalkan; saldo dikembalikan.');
       await muatData();
     }
@@ -1009,11 +1264,12 @@ function halStaf(pg) {
     const rows = L.saringStaf(DATA.staf, u.cari).filter(s =>
       !u.status || (u.status === 'Aktif' ? s.status === 'Aktif' : s.status !== 'Aktif'));
     pg.querySelector('#sTabel').innerHTML = rows.length ? `<table class="t"><thead><tr>
-        <th>NO</th><th>NIK</th><th>NAMA</th><th>PT</th><th>DEPARTEMEN</th><th>JABATAN</th><th>STATUS</th><th class="r">SISA CT</th></tr></thead><tbody>
-      ${rows.map(s => `<tr><td>${esc(s.no_karyawan)}</td><td>${esc(s.nik || '-')}</td><td><b>${esc(s.nama)}</b></td>
+        <th>NO</th><th>NIK</th><th>NAMA</th><th>PT</th><th>DEPARTEMEN</th><th>JABATAN</th><th>STATUS</th><th class="r">SISA CT</th><th></th></tr></thead><tbody>
+      ${rows.map(s => { const sd = DATA.saldo.get(s.no_karyawan); return `<tr data-no="${esc(s.no_karyawan)}"><td>${esc(s.no_karyawan)}</td><td>${esc(s.nik || '-')}</td><td><b>${esc(s.nama)}</b></td>
         <td>${esc(s.perusahaan || '-')}</td><td>${esc(s.departemen || '-')}</td><td>${esc(s.jabatan || '-')}</td>
         <td><span class="st ${s.status === 'Aktif' ? 'ok' : 'mut'}">${esc(s.status)}</span></td>
-        <td class="r">${saldoDari(s.no_karyawan).sisa}</td></tr>`).join('')}
+        <td class="r">${sd ? sd.sisa : 0}${sd && sd.sisa_bioku != null && sd.sisa_bioku !== sd.sisa ? `<div class="dsub">Bioku ${sd.sisa_bioku}</div>` : ''}</td>
+        <td class="aksi"><button class="mbtn" data-kartu>Kartu</button></td></tr>`; }).join('')}
       </tbody></table>` : `<div class="kosong">${DATA.staf.length ? 'Tidak ada staf yang cocok.' : 'Belum ada data staf. Jalankan sinkron-staf.sh di WSL.'}</div>`;
   };
   isi();
@@ -1023,6 +1279,102 @@ function halStaf(pg) {
     u.status = b.dataset.v;
     pg.querySelectorAll('#sStatus button').forEach(x => x.classList.toggle('on', x === b));
     isi();
+  });
+  pg.querySelector('#sTabel').addEventListener('click', e => {
+    if (!e.target.closest('[data-kartu]')) return;
+    const no = e.target.closest('tr').dataset.no, kd = kartuData(no);
+    if (kd) bukaModal({ judul: 'Kartu Cuti — ' + kd.kry.nama, html: K.kartuHtml(kd, KCTX()), bisaUbah: false });
+  });
+}
+
+// ---------- Setting ----------
+function halSetting(pg) {
+  const u = UI.setting;
+  const s = DATA.stafMap.get(u.no);
+  const kunci = s ? kunciDari(s) : null;
+  const periode = s ? [
+    ...DATA.periodeBioku.filter(p => p.kunci === kunci).map(p => ({ ...p, sumber: 'bioku' })),
+    ...DATA.periodeWeb.filter(p => p.kunci === kunci).map(p => ({ ...p, sumber: 'web' })),
+  ].sort((a, b) => (a.awal || '').localeCompare(b.awal || '') || a.tipe_cuti.localeCompare(b.tipe_cuti)) : [];
+  const tipeSaldo = DATA.tipe.filter(t => K.pakaiSaldo(t.kode));
+  const a = DATA.atur;
+  pg.innerHTML = `<div class="g">
+    <div class="c wide"><div class="hrow"><div><h3>Saldo Cuti</h3>
+      <div class="dsub">Periode dari Bioku hanya bisa dilihat (diubah di Bioku, lalu sinkron). Periode web bisa ditambah dan dihapus di sini; tidak ditimpa sinkron dan ikut dihitung di saldo.</div></div></div>
+      <div class="alat" style="margin-top:12px">
+        <select id="stStaf" aria-label="Staf" style="min-width:280px"><option value="">— pilih staf —</option>${DATA.staf.map(x =>
+          `<option value="${esc(x.no_karyawan)}"${x.no_karyawan === u.no ? ' selected' : ''}>${esc(x.nama)} · ${esc(x.no_karyawan)}${x.status !== 'Aktif' ? ' (tidak aktif)' : ''}</option>`).join('')}</select>
+        ${s ? `<span class="dsub">Sisa CT hari ini: <b>${DATA.saldo.get(s.no_karyawan)?.sisa ?? 0}</b></span>` : ''}
+      </div>
+      ${s ? `<div class="tblwrap"><table class="t"><thead><tr><th>SUMBER</th><th>TIPE</th><th>PERIODE</th><th class="r">HAK</th><th>AWAL</th><th>AKHIR (MATANG)</th><th>HANGUS</th><th>CATATAN</th><th></th></tr></thead><tbody>
+        ${periode.length ? periode.map(p => `<tr data-id="${p.id}"><td><span class="st ${p.sumber === 'web' ? 'info' : 'mut'}">${p.sumber === 'web' ? 'Web' : 'Bioku'}</span></td>
+          <td>${esc(p.tipe_cuti)}</td><td>${p.periode ?? '-'}</td><td class="r">${p.jumlah}</td><td>${L.formatTanggal(p.awal)}</td><td>${L.formatTanggal(p.akhir)}</td>
+          <td>${L.formatTanggal(p.tgl_hangus)}</td><td class="wrap m">${esc(p.catatan || '')}</td>
+          <td class="aksi">${p.sumber === 'web' ? '<button class="mbtn bad" data-hapus>Hapus</button>' : ''}</td></tr>`).join('')
+          : '<tr><td colspan="9" class="kosong">Belum ada periode cuti untuk staf ini.</td></tr>'}
+      </tbody></table></div>
+      <h3 style="margin-top:18px;font-size:14px">Tambah periode web</h3>
+      <form id="stForm" class="frm" autocomplete="off">
+        <div class="fld2"><label for="pwTipe">Tipe</label><select id="pwTipe">${tipeSaldo.map(t => `<option value="${esc(t.kode)}">${esc(t.nama)}</option>`).join('')}</select></div>
+        <div class="fld2"><label for="pwJumlah">Jumlah hari hak</label><input id="pwJumlah" type="number" min="0" value="12"></div>
+        <div class="fld2"><label for="pwAwal">Awal periode</label><input id="pwAwal" type="date"></div>
+        <div class="fld2"><label for="pwAkhir">Akhir periode (tanggal matang)</label><input id="pwAkhir" type="date"></div>
+        <div class="fld2"><label for="pwHangus">Tanggal hangus (kosong = tidak hangus)</label><input id="pwHangus" type="date"></div>
+        <div class="fld2"><label for="pwPeriode">Nomor periode (opsional)</label><input id="pwPeriode" type="number"></div>
+        <div class="fld2 full"><label for="pwCatatan">Catatan</label><input id="pwCatatan"></div>
+        <div class="full"><div class="pesan bad" id="pwPesan"></div><button class="pbtn" type="submit">${ic('plus')}Tambah periode</button></div>
+      </form>` : '<div class="kosong">Pilih staf untuk melihat dan mengatur periode cutinya.</div>'}
+    </div>
+    <div class="c wide"><div class="hrow"><div><h3>Kaki Kartu Cuti</h3><div class="dsub">Nama dan jabatan yang tercetak di bawah "Dibuat," dan "Diperiksa," pada kartu cuti.</div></div></div>
+      <form id="atForm" class="frm" autocomplete="off" style="margin-top:6px">
+        <div class="fld2"><label for="atDN">Dibuat — nama</label><input id="atDN" value="${esc(a.kartu_dibuat_nama || '')}"></div>
+        <div class="fld2"><label for="atDJ">Dibuat — jabatan</label><input id="atDJ" value="${esc(a.kartu_dibuat_jabatan || '')}"></div>
+        <div class="fld2"><label for="atPN">Diperiksa — nama</label><input id="atPN" value="${esc(a.kartu_diperiksa_nama || '')}"></div>
+        <div class="fld2"><label for="atPJ">Diperiksa — jabatan</label><input id="atPJ" value="${esc(a.kartu_diperiksa_jabatan || '')}"></div>
+        <div class="full"><button class="pbtn" type="submit">${ic('check')}Simpan</button></div>
+      </form></div>
+  </div>`;
+
+  pg.querySelector('#stStaf').addEventListener('change', e => { u.no = e.target.value; render(); });
+  const fm = pg.querySelector('#stForm');
+  if (fm) fm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = id => pg.querySelector(id).value;
+    const row = { kunci, tipe_cuti: v('#pwTipe'), jumlah: Number(v('#pwJumlah')), awal: v('#pwAwal'), akhir: v('#pwAkhir'),
+      tgl_hangus: v('#pwHangus') || null, periode: v('#pwPeriode') === '' ? null : Number(v('#pwPeriode')), catatan: v('#pwCatatan').trim() || null };
+    const salah = !row.awal || !row.akhir ? 'Isi awal dan akhir periode.'
+      : row.akhir < row.awal ? 'Akhir periode tidak boleh sebelum awal.'
+      : !(row.jumlah >= 0) ? 'Jumlah hari tidak boleh minus.'
+      : (row.tgl_hangus && row.tgl_hangus < row.akhir) ? 'Tanggal hangus tidak boleh sebelum periode matang.' : '';
+    if (salah) { pg.querySelector('#pwPesan').textContent = salah; return; }
+    const { error } = await sb.from('periode_web').insert(row);
+    if (error) { pg.querySelector('#pwPesan').textContent = 'Gagal menyimpan: ' + error.message; return; }
+    toast2('Periode web ditambahkan.');
+    await muatData();
+  });
+  pg.querySelector('.tblwrap')?.addEventListener('click', async e => {
+    const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+    const td = tr.querySelector('td.aksi'), id = Number(tr.dataset.id);
+    if (e.target.closest('[data-hapus]')) {
+      td.innerHTML = '<button class="mbtn ya" data-ya>Ya, hapus</button> <button class="mbtn" data-tidak>Tidak</button>';
+    } else if (e.target.closest('[data-tidak]')) {
+      td.innerHTML = '<button class="mbtn bad" data-hapus>Hapus</button>';
+    } else if (e.target.closest('[data-ya]')) {
+      const { error } = await sb.from('periode_web').delete().eq('id', id);
+      if (error) { toast2('Gagal menghapus: ' + error.message); return; }
+      toast2('Periode web dihapus.');
+      await muatData();
+    }
+  });
+  pg.querySelector('#atForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const isian = { kartu_dibuat_nama: '#atDN', kartu_dibuat_jabatan: '#atDJ', kartu_diperiksa_nama: '#atPN', kartu_diperiksa_jabatan: '#atPJ' };
+    for (const [kunciAtur, sel] of Object.entries(isian)) {
+      const { error } = await sb.from('pengaturan').update({ nilai: pg.querySelector(sel).value.trim() }).eq('kunci', kunciAtur);
+      if (error) { toast2('Gagal menyimpan: ' + error.message); return; }
+    }
+    toast2('Kaki kartu cuti tersimpan.');
+    await muatData();
   });
 }
 
