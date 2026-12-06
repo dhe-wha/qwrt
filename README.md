@@ -58,7 +58,11 @@ cp /mnt/d/claude/caveman/qwrt/sinkron/env.contoh ~/.config/cuti-staf/env
 ```bash
 chmod 600 ~/.config/cuti-staf/env
 ```
-Lalu buka `~/.config/cuti-staf/env` dan isi `CLOUD_SERVICE_KEY`. Boleh kunci lama `service_role`
+Lalu isi kunci secret tanpa menampilkannya di layar:
+```bash
+bash /mnt/d/claude/caveman/qwrt/sinkron/isi-kunci.sh
+```
+Tempel kuncinya (tidak terlihat), lalu tekan Enter. Boleh kunci lama `service_role`
 (diawali `eyJ`) atau kunci baru secret (diawali `sb_secret_`). Skrip memilih cara kirim yang
 sesuai dengan jenis kuncinya.
 
