@@ -3,3 +3,4 @@ env
 node_modules/
 .superpowers/
 .playwright-mcp/
+tests/fixtures/lokal/
