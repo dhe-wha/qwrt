@@ -12,45 +12,53 @@ begin
   begin  -- sub-blok: semua perubahan di dalamnya dibatalkan di akhir
   insert into cuti_staf.staf(no_karyawan, nik, nama, perusahaan, status)
     values ('UJI-1', 'N-UJI', 'Staf Uji', 'BJA', 'Aktif');
-  -- sisa CT dari Bioku saat sinkron: hak 24, terpakai 13, sisa 11, periode berlaku sejak 2025-01-16
-  insert into cuti_staf.saldo_bioku(no_karyawan, hak, terpakai, sisa, awal_berlaku, hangus_berikutnya)
-    values ('UJI-1', 24, 13, 11, '2025-01-16', '2027-01-16');
+  -- periode CT dari Bioku: 12 hari, matang 2025-12-31, hangus 2027-12-31
+  update cuti_staf.staf set kunci = 'KUJI-1' where no_karyawan = 'UJI-1';
+  insert into cuti_staf.periode_bioku(id, kunci, no_karyawan, tipe_cuti, periode, jumlah, awal, akhir, tgl_hangus)
+    values (-1, 'KUJI-1', 'UJI-1', 'CT', 1, 12, '2025-01-01', '2025-12-31', '2027-12-31');
 
-  insert into cuti_staf.pengajuan_cuti(no_karyawan, type_cuti, mulai, sampai, jumlah_hari)
-    values ('UJI-1', 'Tahunan', '2026-03-02', '2026-03-04', 3);           -- dihitung
-  insert into cuti_staf.pengajuan_cuti(no_karyawan, type_cuti, mulai, sampai, jumlah_hari)
-    values ('UJI-1', 'Tahunan', '2024-12-02', '2024-12-03', 2);           -- sebelum periode berlaku: tidak dihitung
-  insert into cuti_staf.pengajuan_cuti(no_karyawan, type_cuti, mulai, sampai, jumlah_hari)
-    values ('UJI-1', 'Tahunan', '2026-05-11', '2026-05-12', 2) returning id into v_id;
-  insert into cuti_staf.pengajuan_cuti(no_karyawan, type_cuti, mulai, sampai, jumlah_hari)
-    values ('UJI-1', 'Menikah', '2026-07-01', '2026-07-03', 3);           -- bukan Tahunan: tidak dihitung
-  update cuti_staf.pengajuan_cuti set status = 'batal' where id = v_id;   -- batal: tidak dihitung
+  insert into cuti_staf.pengajuan_cuti(no_karyawan, type_cuti, mulai, sampai, jumlah_hari, tanggal_cuti)
+    values ('UJI-1', 'CT', '2026-03-02', '2026-03-04', 3, '["2026-03-02","2026-03-03","2026-03-04"]');   -- dihitung
+  insert into cuti_staf.pengajuan_cuti(no_karyawan, type_cuti, mulai, sampai, jumlah_hari, tanggal_cuti)
+    values ('UJI-1', 'CT', '2026-05-11', '2026-05-12', 2, '["2026-05-11","2026-05-12"]') returning id into v_id;
+  insert into cuti_staf.pengajuan_cuti(no_karyawan, type_cuti, mulai, sampai, jumlah_hari, tanggal_cuti)
+    values ('UJI-1', 'P21', '2026-07-01', '2026-07-03', 3, '["2026-07-01","2026-07-02","2026-07-03"]'); -- bukan saldo
+  update cuti_staf.pengajuan_cuti set status = 'batal' where id = v_id;                                 -- batal
 
-  select sisa into v_sisa from cuti_staf.v_saldo_cuti where no_karyawan = 'UJI-1';
-  if v_sisa is distinct from 8 then
-    raise exception 'UJI GAGAL: sisa harus 8 (11 dari Bioku - 3 Tahunan web), dapat %', v_sisa;
+  select saldo into v_sisa from cuti_staf.saldo_pada('UJI-1', date '2026-12-01', null, 'CT');
+  if v_sisa is distinct from 9 then
+    raise exception 'UJI GAGAL: saldo harus 9 (12 - 3 CT web), dapat %', v_sisa;
   end if;
 
-  -- staf tanpa baris saldo_bioku tetap muncul di view dengan sisa 0
+  -- periode web ikut dihitung
+  insert into cuti_staf.periode_web(kunci, tipe_cuti, jumlah, awal, akhir) values ('KUJI-1', 'CT', 2, '2025-06-01', '2025-06-30');
+  select saldo into v_sisa from cuti_staf.saldo_pada('UJI-1', date '2026-12-01', null, 'CT');
+  if v_sisa is distinct from 11 then
+    raise exception 'UJI GAGAL: dengan periode web 2 hari saldo harus 11, dapat %', v_sisa;
+  end if;
+
+  -- staf tanpa periode: saldo 0
   insert into cuti_staf.staf(no_karyawan, nama, status) values ('UJI-2', 'Staf Uji Tanpa Saldo', 'Aktif');
-  select sisa into v_sisa from cuti_staf.v_saldo_cuti where no_karyawan = 'UJI-2';
+  select saldo into v_sisa from cuti_staf.saldo_pada('UJI-2', current_date, null, 'CT');
   if v_sisa is distinct from 0 then
-    raise exception 'UJI GAGAL: staf tanpa saldo Bioku harus sisa 0, dapat %', v_sisa;
+    raise exception 'UJI GAGAL: staf tanpa periode harus saldo 0, dapat %', v_sisa;
   end if;
+
+  -- jumlah hari harus sama dengan banyaknya tanggal yang dicentang
+  begin
+    insert into cuti_staf.pengajuan_cuti(no_karyawan, type_cuti, mulai, sampai, jumlah_hari, tanggal_cuti)
+      values ('UJI-1', 'CT', '2026-08-03', '2026-08-05', 3, '["2026-08-03","2026-08-05"]');
+    raise exception 'UJI GAGAL: jumlah_hari tidak sama dengan tanggal yang dicentang seharusnya ditolak';
+  exception when check_violation then null;
+  end;
 
   begin
     insert into cuti_staf.pengajuan_cuti(no_karyawan, type_cuti, mulai, sampai, jumlah_hari)
-      values ('UJI-1', 'Duka', '2026-08-05', '2026-08-01', -3);
+      values ('UJI-1', 'P23', '2026-08-05', '2026-08-01', 0);
     raise exception 'UJI GAGAL: sampai < mulai seharusnya ditolak';
   exception when check_violation then null;
   end;
 
-  begin
-    insert into cuti_staf.pengajuan_cuti(no_karyawan, type_cuti, mulai, sampai, jumlah_hari)
-      values ('UJI-1', 'Duka', '2026-08-01', '2026-08-03', 5);
-    raise exception 'UJI GAGAL: jumlah_hari yang tidak cocok dengan tanggal seharusnya ditolak';
-  exception when check_violation then null;
-  end;
 
   -- RLS: email yang tidak terdaftar tidak melihat apa pun
   perform set_config('request.jwt.claims', '{"email":"orang-lain@uji.invalid","role":"authenticated"}', true);
@@ -66,8 +74,8 @@ begin
   perform set_config('request.jwt.claims', '{"email":"pemilik@uji.invalid","role":"authenticated"}', true);
   execute 'set local role authenticated';
   select count(*) into v_n from cuti_staf.staf where no_karyawan = 'UJI-1';
-  insert into cuti_staf.pengajuan_cuti(no_karyawan, type_cuti, mulai, sampai, jumlah_hari)
-    values ('UJI-1', 'Lainnya', '2026-09-01', '2026-09-01', 1);
+  insert into cuti_staf.pengajuan_cuti(no_karyawan, type_cuti, mulai, sampai, jumlah_hari, tanggal_cuti)
+    values ('UJI-1', 'H2', '2026-09-01', '2026-09-01', 1, '["2026-09-01"]');
   execute 'reset role';
   if v_n <> 1 then
     raise exception 'UJI GAGAL: email terdaftar seharusnya melihat staf uji, dapat %', v_n;

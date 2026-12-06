@@ -183,3 +183,11 @@ Nama "Dibuat" dan "Diperiksa" di kaki kartu disimpan di `cuti_staf.pengguna`
   diketik di form seperti kolom lain.
 - `riwayat_bioku` dan tabel salinan lain dibuat ulang tiap migrasi struktur (isinya
   salinan, sinkron mengisinya lagi); `pengajuan_cuti` (data web) tidak pernah dibuang.
+
+### Menu Setting → Saldo Cuti (pilihan B, disetujui Dedi)
+- Periode dari Bioku (`periode_bioku`) tampil per staf, baca saja; diubah di Bioku lalu sinkron.
+- Periode milik web (`periode_web`: tipe, jumlah hari, awal, akhir, tgl hangus, catatan)
+  bisa ditambah, diubah, dihapus di web; TIDAK ditimpa sinkron; ikut dihitung `saldo_pada`
+  bersama periode Bioku; di kartu cuti diberi tanda "(web)". Saldo web boleh berbeda dari
+  Bioku karena baris ini — itu disengaja.
+- Nama "Dibuat"/"Diperiksa" kaki kartu diisi di Setting (`cuti_staf.pengaturan`).

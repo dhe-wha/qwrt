@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Semua uji SQL di database sementara (kontainer supabase/postgres; tidak menyentuh Bioku/cloud).
+# Jalankan di WSL: bash tests/sql/jalankan.sh   → setiap baris harus LULUS / OK, tanpa GAGAL/ERROR.
+set -uo pipefail
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+IMG=supabase/postgres:17.6.1.136
+C=cuti-uji-sql
+
+db_baru() {
+  docker rm -f $C >/dev/null 2>&1
+  docker run -d --name $C -e POSTGRES_PASSWORD=uji $IMG >/dev/null
+  # server sementara saat init hanya lewat socket; server final menerima TCP
+  for i in $(seq 1 90); do
+    [ "$(docker exec -e PGPASSWORD=uji $C psql -h 127.0.0.1 -U postgres -At -c "select pg_has_role('postgres','authenticated','member')" 2>/dev/null)" = t ] && sleep 3 && return 0
+    sleep 2
+  done
+  echo "DB tidak siap"; exit 1
+}
+jalan() {  # jalan <label> <berkas...>
+  local label=$1; shift
+  db_baru
+  local out=""
+  for f in "$@"; do out+=$(docker exec -i $C psql -U postgres -v ON_ERROR_STOP=1 < "$f" 2>&1); out+=$'\n'; done
+  docker rm -f $C >/dev/null
+  if grep -qE "ERROR|GAGAL" <<<"$out"; then
+    echo "GAGAL [$label]"; grep -E "ERROR|GAGAL" <<<"$out" | head -5; return 1
+  fi
+  echo "LULUS [$label] $(grep -oE '(UJI|PEMBANDING)[A-Z ]*LULUS[^"]*' <<<"$out" | tr '\n' ';')"
+}
+M="$root/cloud/001_skema_cuti_staf.sql $root/cloud/003_saldo_bioku.sql $root/cloud/004_riwayat_bioku.sql"
+gagal=0
+jalan "skema + 002" $M $root/cloud/005_form_kartu_setting.sql $root/cloud/002_uji_skema.sql || gagal=1
+jalan "terima_sinkron" $M $root/cloud/005_form_kartu_setting.sql $root/tests/sql/uji_terima_sinkron.sql || gagal=1
+jalan "pembanding saldo Bioku" $M $root/cloud/005_form_kartu_setting.sql $root/tests/fixtures/bioku_saldo_cuti_pada.sql $root/tests/sql/uji_saldo_pembanding.sql || gagal=1
+jalan "migrasi web lama" $M $root/tests/sql/isi_web_lama.sql $root/cloud/005_form_kartu_setting.sql $root/tests/sql/cek_web_lama.sql || gagal=1
+# gerbang: harus ditolak
+db_baru
+for f in $M $root/tests/sql/isi_web_lainnya.sql; do docker exec -i $C psql -q -U postgres -v ON_ERROR_STOP=1 < "$f" >/dev/null 2>&1; done
+o=$(docker exec -i $C psql -U postgres -v ON_ERROR_STOP=1 < $root/cloud/005_form_kartu_setting.sql 2>&1)
+docker rm -f $C >/dev/null
+grep -q 'bertipe "Lainnya"' <<<"$o" && echo "LULUS [gerbang Lainnya]" || { echo "GAGAL [gerbang Lainnya]"; gagal=1; }
+[ $gagal -eq 0 ] && echo "SEMUA UJI SQL LULUS" || exit 1
