@@ -75,3 +75,9 @@ begin
   raise notice 'UJI LULUS (data uji sudah dibatalkan)';
 end
 $uji$;
+
+-- SQL Editor Supabase tidak menampilkan NOTICE. Baris ini hanya tercapai bila blok di atas
+-- tidak gagal, dan sekaligus membuktikan tidak ada data uji yang tertinggal.
+select 'UJI LULUS' as hasil,
+       (select count(*) from cuti_staf.staf where no_karyawan = 'UJI-1') as staf_uji_tertinggal,
+       (select count(*) from cuti_staf.pengguna where email = 'pemilik@uji.invalid') as pengguna_uji_tertinggal;
