@@ -1,13 +1,15 @@
--- Uji skema cuti_staf. Aman dijalankan kapan saja: semuanya di-ROLLBACK.
+-- Uji skema cuti_staf. Aman dijalankan kapan saja, juga di SQL Editor Supabase:
+-- semua uji berjalan di sub-blok yang selalu dibatalkan di akhir, jadi tidak ada
+-- data uji yang tertinggal (tidak bergantung pada begin/rollback).
 -- Hasil benar: NOTICE "UJI LULUS". Hasil salah: ERROR dengan pesan UJI GAGAL.
-begin;
 
-do $$
+do $uji$
 declare
   v_sisa int;
   v_n    int;
   v_id   bigint;
 begin
+  begin  -- sub-blok: semua perubahan di dalamnya dibatalkan di akhir
   insert into cuti_staf.staf(no_karyawan, nik, nama, perusahaan, status)
     values ('UJI-1', 'N-UJI', 'Staf Uji', 'BJA', 'Aktif');
   insert into cuti_staf.hak_cuti(no_karyawan, tahun, hak_cuti) values ('UJI-1', 2026, 12);
@@ -60,8 +62,16 @@ begin
     raise exception 'UJI GAGAL: email terdaftar seharusnya melihat staf uji, dapat %', v_n;
   end if;
 
-  raise notice 'UJI LULUS';
-end
-$$;
+  -- batalkan semua perubahan uji dengan sengaja
+  raise exception using errcode = 'P0099', message = 'uji-selesai';
+  exception when sqlstate 'P0099' then
+    null;  -- semua data uji sudah dibatalkan
+  end;
 
-rollback;
+  if exists (select 1 from cuti_staf.staf where no_karyawan = 'UJI-1')
+     or exists (select 1 from cuti_staf.pengguna where email = 'pemilik@uji.invalid') then
+    raise exception 'UJI GAGAL: data uji tertinggal';
+  end if;
+  raise notice 'UJI LULUS (data uji sudah dibatalkan)';
+end
+$uji$;
