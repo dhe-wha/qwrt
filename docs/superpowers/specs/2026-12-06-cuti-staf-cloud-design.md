@@ -140,3 +140,46 @@ Tabel di skema `cuti_staf`:
 
 - Detail tata letak di dalam tema.
 - Format tampilan tanggal (gaya Indonesia, `dd MMM yyyy`).
+
+---
+
+## Tahap 2 (2026-12-06): Form Cuti & Kartu Cuti mengikuti aturan Bioku
+
+Diminta Dedi: Form Cuti dan Kartu Cuti seperti di Bioku. Di Pengajuan Cuti: isi form,
+lihat form + kartu dalam popup di tengah layar, Simpan dan Print. Di Daftar Pengajuan:
+Lihat (form + kartu, baca saja) untuk semua baris; Edit untuk pengajuan web (lalu lihat
+dan Print). Disetujui Dedi: tipe cuti memakai kode Bioku (`tipe_absensi`), status
+pengajuan web mengikuti Bioku (`draft` → `dicetak` → `batal`), unggah berkas bertanda
+tangan basah belum ikut.
+
+### Saldo = aturan Bioku, dihitung di cloud
+`saldo_cuti_pada` Bioku dipindahkan apa adanya ke `cuti_staf.saldo_pada(no, tanggal,
+abaikan, tipe)`: periode matang yang paling tua dipakai lebih dulu, kekurangan jadi
+pinjaman yang dilunasi periode berikutnya, hangus dicek terhadap tanggal pengajuan,
+semua nomor milik orang yang sama digabung lewat `kunci` (`identitas_cuti`). Pemakaian
+= riwayat Bioku + pengajuan web (keduanya status ≠ batal). Ini menggantikan rumus
+tahap 1 ("sisa Bioku − Tahunan web"). Tipe yang memakai saldo: CT, CL, CP, CK.
+`saldo_bioku` tetap disinkron sebagai pembanding: tanpa pengajuan web, hasil cloud
+harus sama persis dengan Bioku untuk semua staf.
+
+### Data tambahan yang disinkron (tetap tanpa KTP, telp pribadi, rekening, BPJS)
+- `staf`: `kunci`, `jk`, `bagian_nama`, `tgl_diangkat`, `atasan_1_nama`, `atasan_2_nama`,
+  `nik_kartu` + `masuk_kartu` (nomor Non Staf paling awal, untuk kop kartu), `utuh`.
+- `periode_bioku`: `saldo_cuti_periode` semua nomor milik staf (lewat `kunci`).
+- `riwayat_bioku`: semua pengajuan milik staf lewat `kunci` (termasuk dari nomor Non Staf
+  lamanya), ditambah `kunci`, `tgl_matang`, `saldo_awal`, `sisa_saldo`.
+- `tipe_cuti` (dari `tipe_absensi`), `perusahaan`, `penandatangan` (Askep HRGA & Direktur per PT).
+
+### Form & kartu
+`TPL_CUTI`, nilai form (`ctNilai`), `kartuBlok`, `kartuSusun`, dan `kartuHtml` disalin dari
+Bioku. Jumlah hari = tanggal yang dicentang. Jatah per kejadian (P21 3 hari, dst.)
+ditolak bila dilampaui. Print: simpan → status `dicetak` → `window.open` + `print()`
+tanpa `await` sebelum membuka jendela (aturan yang terbukti di peramban Dedi).
+Nama "Dibuat" dan "Diperiksa" di kaki kartu disimpan di `cuti_staf.pengguna`
+(nama, jabatan) dan `cuti_staf.pengaturan`, tidak ditulis di kode karena repo publik.
+
+### Keputusan Claude
+- No telp di form tidak diisi otomatis dari data pribadi karyawan (telp tidak disinkron);
+  diketik di form seperti kolom lain.
+- `riwayat_bioku` dan tabel salinan lain dibuat ulang tiap migrasi struktur (isinya
+  salinan, sinkron mengisinya lagi); `pengajuan_cuti` (data web) tidak pernah dibuang.
