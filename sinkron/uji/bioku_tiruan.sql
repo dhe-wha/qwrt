@@ -1,43 +1,58 @@
 -- Potongan skema Bioku (kolom yang dibaca sinkron-staf.sh) + data tiruan.
+-- Orang: Ani (staf S001, dulu Non Staf N0LD — satu kunci K1), Budi (S002), Cici (S003, keluar,
+-- tanpa identitas_cuti → utuh=false), Dodi (N001, Non Staf lain — tidak boleh ikut).
 create table departemen (kode text primary key, nama text not null);
+create table bagian (kode text primary key, nama text not null);
+create table perusahaan (kode text primary key, nama text not null);
 create table karyawan (
   no_karyawan text primary key, nik text, nama text not null, perusahaan text not null,
-  level_karyawan text not null, departemen text references departemen(kode),
-  jabatan text, tgl_join date, status text not null default 'Aktif',
-  no_ktp text, telp text, no_rekening text
+  level_karyawan text not null, departemen text references departemen(kode), bagian text,
+  jabatan text, tgl_join date, tgl_diangkat date, status text not null default 'Aktif', jk text,
+  atasan_1 text, atasan_2 text, no_ktp text, telp text, no_rekening text, alamat text
 );
-create table saldo_cuti (no_karyawan text references karyawan, tahun int, hak_cuti int not null default 0,
-  terpakai int not null default 0, primary key (no_karyawan, tahun));
+create table identitas_cuti (no_karyawan text primary key, kunci text not null);
+create table saldo_cuti (no_karyawan text, tahun int, hak_cuti int, primary key (no_karyawan, tahun));
+create table saldo_cuti_periode (id bigint primary key, no_karyawan text, tipe_cuti text, periode int,
+  jumlah int, awal date, akhir date, tgl_hangus date, catatan text);
+create table tipe_absensi (kode text primary key, nama text not null, jatah_hari int, berlaku_untuk text,
+  khusus_jk text, aktif boolean default true);
+create table approver (no_karyawan text, level_approver text, perusahaan text, aktif boolean);
+create table pengajuan_cuti (
+  id bigint primary key, no_karyawan text, tgl_pengajuan date, type_cuti text, mulai date, sampai date,
+  jumlah_hari int, keterangan text, delegasi text, no_telp text, status text, tgl_matang date,
+  saldo_awal int, sisa_saldo int, tanggal_cuti jsonb
+);
 
 insert into departemen values ('HRD','Human Resource');
+insert into bagian values ('B1','Bagian Satu');
+insert into perusahaan values ('BJA','Biomasa Jaya Abadi');
 insert into karyawan values
- ('S001','N001','Ani Staf','BJA','Staf','HRD','Staff HR','2020-01-06','Aktif','3201000000000001','0811','123'),
- ('S002','N002','Budi Tanpa Saldo','BTL','Staf',null,'Admin','2024-02-01','Aktif','3201000000000002','0812','456'),
- ('S003',null,'Cici Keluar','IGL','Staf','HRD','Kasir','2019-05-05','Non Aktif',null,null,null),
- ('N001','N900','Dodi Non Staf','BJA','Non Staf','HRD','Operator','2021-01-01','Aktif',null,null,null);
-insert into saldo_cuti values ('S001',2026,12,3),('S003',2026,12,0),('N001',2026,12,0);
+ ('S001','N001A','Ani Staf','BJA','Staf','HRD','B1','Staff HR','2020-01-06',null,'Aktif','Perempuan','S002',null,'3201000000000001','0811','123','Jl. Rahasia'),
+ ('S002','N002','Budi Tanpa Saldo','BJA','Staf',null,null,'Admin','2024-02-01',null,'Aktif','Laki-Laki',null,null,'3201000000000002','0812','456',null),
+ ('S003',null,'Cici Keluar','BJA','Staf','HRD',null,'Kasir','2019-05-05',null,'Non Aktif',null,null,null,null,null,null,null),
+ ('N0LD','L001','Ani Staf','BJA','Non Staf','HRD',null,'Operator','2018-03-01','2019-01-01','Non Aktif','Perempuan',null,null,null,null,null,null),
+ ('N001','N900','Dodi Non Staf','BJA','Non Staf','HRD',null,'Operator','2021-01-01',null,'Aktif',null,null,null,null,null,null,null);
+insert into identitas_cuti values ('S001','KTP:3201000000000001'),('N0LD','KTP:3201000000000001'),('S002','KTP:3201000000000002'),('N001','KTP:3201000000000009');
+insert into saldo_cuti_periode values
+ (1,'S001','CT',2,12,'2025-01-16','2026-01-15','2028-01-15',null),
+ (2,'N0LD','CT',1,12,'2019-01-01','2019-12-31','2021-12-31','dari nomor lama'),
+ (3,'N001','CT',1,12,'2022-01-01','2022-12-31','2024-12-31',null);          -- Non Staf lain: tidak ikut
+insert into tipe_absensi values
+ ('CT','CT - CUTI TAHUNAN',null,'Semua',null,true),('CP','CP - CUTI PERJALANAN',null,'Staf',null,true),
+ ('P21','P21 - IZIN KARYAWAN SENDIRI NIKAH',3,'Semua',null,true),('X9','X9 - LAIN',null,'Semua',null,true);
+insert into approver values ('S002','Direktur','BJA',true),('S001','HR-GA','BJA',true),('S003','HR-GA','BJA',false);
+insert into pengajuan_cuti values
+ (101,'S001','2026-05-12','CT','2026-06-05','2026-06-06',2,'Urusan keluarga','Budi','0811','riwayat',null,11,9,'["2026-06-05","2026-06-06"]'),
+ (102,'S001','2026-11-01','XX',null,null,0,null,null,null,'draft',null,0,0,null),           -- tipe tak dikenal, tanpa tanggal
+ (103,'N001','2026-05-12','CT','2026-06-05','2026-06-06',2,'Non staf lain','x',null,'riwayat',null,0,0,null),
+ (104,'N0LD','2019-06-01','CT','2019-06-03','2019-06-04',2,'Cuti nomor lama',null,null,'riwayat',null,0,0,null);
 
--- Tiruan fungsi Bioku public.saldo_cuti_berlaku(no_karyawan, tipe) — bentuk keluaran sama dengan aslinya:
--- TABLE(hak int, terpakai int, sisa int, periode_berlaku int, awal_berlaku date, hangus_berikutnya date)
+-- Tiruan fungsi Bioku public.saldo_cuti_berlaku(no_karyawan, tipe) — bentuk keluaran sama dengan aslinya.
 create function saldo_cuti_berlaku(p_no_karyawan text, p_tipe text default 'CT')
 returns table(hak integer, terpakai integer, sisa integer, periode_berlaku integer, awal_berlaku date, hangus_berikutnya date)
 language sql stable as $$
   select v.hak, v.terpakai, v.sisa, v.periode, v.awal, v.hangus from (values
-    ('S001', 24, 13, 11, 2, date '2025-01-16', date '2027-01-16'),
-    ('N001', 12,  0, 12, 1, date '2025-06-01', date '2027-06-01')
+    ('S001', 24, 13, 11, 2, date '2025-01-16', date '2027-01-16')
   ) v(no, hak, terpakai, sisa, periode, awal, hangus)
   where v.no = p_no_karyawan and p_tipe = 'CT'
-  -- S002 dan S003: tidak punya periode berlaku → fungsi tidak mengembalikan baris
 $$;
-
--- Riwayat pengajuan cuti Bioku + master tipe (kolom yang dibaca sinkron)
-create table tipe_absensi (kode text primary key, nama text not null);
-insert into tipe_absensi values ('CT','Cuti Tahunan'),('CP','Cuti Panjang');
-create table pengajuan_cuti (
-  id bigint primary key, no_karyawan text references karyawan, tgl_pengajuan date, type_cuti text,
-  mulai date, sampai date, jumlah_hari int, keterangan text, delegasi text, no_telp text, status text
-);
-insert into pengajuan_cuti values
- (101,'S001','2026-05-12','CT','2026-06-05','2026-06-06',2,'Urusan keluarga','Budi','0811','riwayat'),
- (102,'S001','2026-11-01','XX',null,null,0,null,null,null,'draft'),          -- tipe tak dikenal, tanggal kosong
- (103,'N001','2026-05-12','CT','2026-06-05','2026-06-06',2,'Non staf','x',null,'riwayat');  -- non staf: tidak ikut

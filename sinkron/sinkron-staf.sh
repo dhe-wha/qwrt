@@ -4,10 +4,14 @@
 #
 # Pemakaian (di WSL):
 #   bash sinkron-staf.sh --kering   → hanya membaca Bioku dan mencetak jumlah, tidak mengirim
-#   bash sinkron-staf.sh            → kirim (upsert) ke cloud, lalu cocokkan jumlah
+#   bash sinkron-staf.sh            → kirim ke cloud (satu transaksi), lalu cocokkan jumlah
 #
-# Arah satu jalan: Bioku → cloud. Tidak ada yang dihapus di cloud; staf yang keluar
-# hanya berubah kolom status-nya, jadi pengajuan cutinya tetap utuh.
+# Arah satu jalan: Bioku → cloud. Dikirim sebagai SATU paket ke cuti_staf.terima_sinkron():
+#  - staf, saldo_bioku, tipe_cuti di-upsert (staf yang keluar hanya berubah status)
+#  - periode_bioku, riwayat_bioku, perusahaan, penandatangan DIGANTI isinya (salinan murni)
+#  - data web (pengajuan_cuti, periode_web, pengaturan) tidak disentuh
+# Kolom pribadi TIDAK dikirim: no_ktp, telp, alamat, rekening, BPJS, npwp, no_kk; kunci identitas
+# (berisi nomor KTP) hanya dikirim sebagai md5.
 # Kunci dibaca dari ~/.config/cuti-staf/env (izin 600), tidak pernah dari repo.
 # =============================================================
 set -euo pipefail
@@ -26,43 +30,66 @@ psql_bioku() {
   docker exec -i "$BIOKU_DB" psql -U postgres -d postgres -At -v ON_ERROR_STOP=1 -c "$1"
 }
 
-# Kolom sengaja terbatas: tanpa no_ktp, telp, alamat, rekening, BPJS.
-Q_STAF="select k.no_karyawan, k.nik, k.nama, k.perusahaan,
-                coalesce(d.nama, k.departemen) as departemen,
-                k.jabatan, k.tgl_join, k.status, now() as disinkron_pada
-           from karyawan k
-           left join departemen d on d.kode = k.departemen
-          where k.level_karyawan = 'Staf'"
-# Saldo cuti tahunan (CT) dihitung fungsi Bioku sendiri (periode tanggal masuk + hangus).
-# Satu baris per staf; staf tanpa periode berlaku dikirim 0 supaya nilai lama di cloud tertimpa.
-Q_SALDO="select k.no_karyawan,
-                coalesce(b.hak, 0) as hak, coalesce(b.terpakai, 0) as terpakai, coalesce(b.sisa, 0) as sisa,
-                b.awal_berlaku, b.hangus_berikutnya, now() as disinkron_pada
-           from karyawan k
-           left join lateral saldo_cuti_berlaku(k.no_karyawan, 'CT') b on true
-          where k.level_karyawan = 'Staf'"
-# Riwayat pengajuan cuti staf di Bioku, hanya untuk dilihat di web. Tanpa no_telp.
-Q_RIWAYAT="select p.id, p.no_karyawan, p.tgl_pengajuan, p.type_cuti as kode_tipe,
-                  coalesce(t.nama, p.type_cuti) as nama_tipe, p.mulai, p.sampai, p.jumlah_hari,
-                  p.keterangan, p.delegasi, p.status, now() as disinkron_pada
-             from pengajuan_cuti p
-             join karyawan k on k.no_karyawan = p.no_karyawan
-             left join tipe_absensi t on t.kode = p.type_cuti
-            where k.level_karyawan = 'Staf'"
+# Nomor staf + kunci identitas (semua nomor milik orang yang sama, termasuk nomor Non Staf lamanya).
+# Kunci identitas Bioku berbentuk "KTP:<nomor KTP>" — TIDAK dikirim mentah. Yang dikirim md5-nya:
+# nomor milik orang yang sama tetap tergabung, tapi nomor KTP tidak terbaca di cloud.
+W_KUNCI="with sk as (
+    select k.no_karyawan, coalesce(md5(i.kunci), 'KRY:' || k.no_karyawan) as kunci, (i.kunci is not null) as utuh
+      from karyawan k left join identitas_cuti i on i.no_karyawan = k.no_karyawan
+     where k.level_karyawan = 'Staf'),
+  semua as (
+    select i.no_karyawan, md5(i.kunci) as kunci from identitas_cuti i where md5(i.kunci) in (select kunci from sk)
+    union select no_karyawan, kunci from sk)"
 
-STAF_JSON="$(psql_bioku "select coalesce(json_agg(t order by t.nama), '[]') from ($Q_STAF) t")"
-SALDO_JSON="$(psql_bioku "select coalesce(json_agg(t), '[]') from ($Q_SALDO) t")"
-N_STAF="$(psql_bioku "select count(*) from ($Q_STAF) t")"
-N_SALDO="$(psql_bioku "select count(*) from ($Q_SALDO) t")"
-RIWAYAT_JSON="$(psql_bioku "select coalesce(json_agg(t), '[]') from ($Q_RIWAYAT) t")"
-N_RIWAYAT="$(psql_bioku "select count(*) from ($Q_RIWAYAT) t")"
-echo "staf: $N_STAF baris, saldo: $N_SALDO baris, riwayat: $N_RIWAYAT baris"
+Q_STAF="select k.no_karyawan, k.nik, k.nama, k.perusahaan,
+               coalesce(d.nama, k.departemen) as departemen, k.jabatan, k.tgl_join, k.status,
+               sk.kunci, sk.utuh, k.jk, coalesce(b.nama, k.bagian) as bagian_nama, k.tgl_diangkat,
+               a1.nama as atasan_1_nama, a2.nama as atasan_2_nama,
+               lm.nik as nik_kartu, lm.masuk as masuk_kartu
+          from karyawan k
+          join sk on sk.no_karyawan = k.no_karyawan
+          left join departemen d on d.kode = k.departemen
+          left join bagian b on b.kode = k.bagian
+          left join karyawan a1 on a1.no_karyawan = k.atasan_1
+          left join karyawan a2 on a2.no_karyawan = k.atasan_2
+          left join lateral (
+                select coalesce(l.nik, l.no_karyawan) as nik, coalesce(l.tgl_diangkat, l.tgl_join) as masuk
+                  from karyawan l join identitas_cuti il on il.no_karyawan = l.no_karyawan
+                 where md5(il.kunci) = sk.kunci and l.level_karyawan = 'Non Staf'
+                 order by l.tgl_join limit 1) lm on sk.utuh"
+# Saldo CT menurut Bioku hari ini: pembanding untuk saldo yang dihitung di cloud.
+Q_SALDO="select sk.no_karyawan, coalesce(b.hak, 0) as hak, coalesce(b.terpakai, 0) as terpakai,
+                coalesce(b.sisa, 0) as sisa, b.awal_berlaku, b.hangus_berikutnya
+           from sk left join lateral saldo_cuti_berlaku(sk.no_karyawan, 'CT') b on true"
+Q_PERIODE="select s.id, semua.kunci, s.no_karyawan, s.tipe_cuti, s.periode, s.jumlah, s.awal, s.akhir,
+                  s.tgl_hangus, s.catatan
+             from saldo_cuti_periode s join semua on semua.no_karyawan = s.no_karyawan"
+Q_RIWAYAT="select p.id, semua.kunci, p.no_karyawan, p.tgl_pengajuan, p.type_cuti as kode_tipe,
+                  coalesce(t.nama, p.type_cuti) as nama_tipe, p.mulai, p.sampai, p.jumlah_hari,
+                  p.keterangan, p.delegasi, p.status, p.tgl_matang, p.saldo_awal, p.sisa_saldo, p.tanggal_cuti
+             from pengajuan_cuti p
+             join semua on semua.no_karyawan = p.no_karyawan
+             left join tipe_absensi t on t.kode = p.type_cuti"
+Q_TIPE="select kode, nama, jatah_hari, berlaku_untuk, khusus_jk, aktif from tipe_absensi
+         where kode in ('CT','CL','CP','CK') or jatah_hari is not null or khusus_jk is not null"
+Q_PT="select kode, nama from perusahaan"
+Q_TTD="select distinct on (a.perusahaan, a.level_approver) a.perusahaan, a.level_approver as level, k.nama
+         from approver a join karyawan k on k.no_karyawan = a.no_karyawan
+        where a.aktif and a.level_approver in ('HR-GA', 'Direktur')
+        order by a.perusahaan, a.level_approver, k.nama"
+
+hitung() { psql_bioku "$W_KUNCI select count(*) from ($1) t"; }
+N_STAF="$(hitung "$Q_STAF")"; N_SALDO="$(hitung "$Q_SALDO")"
+N_PERIODE="$(hitung "$Q_PERIODE")"; N_RIWAYAT="$(hitung "$Q_RIWAYAT")"
+N_TIPE="$(hitung "$Q_TIPE")"; N_PT="$(hitung "$Q_PT")"; N_TTD="$(hitung "$Q_TTD")"
+echo "staf: $N_STAF baris, saldo: $N_SALDO baris, periode: $N_PERIODE baris, riwayat: $N_RIWAYAT baris"
+echo "tipe cuti: $N_TIPE, perusahaan: $N_PT, penandatangan: $N_TTD"
 
 if [ "$KERING" -eq 1 ]; then
   echo "contoh:"
-  psql_bioku "select row_to_json(t) from ($Q_STAF) t order by t.nama limit 2"
-  psql_bioku "select row_to_json(t) from ($Q_SALDO) t order by t.no_karyawan limit 2"
-  psql_bioku "select 'saldo: ' || count(*) filter (where sisa > 0) || ' staf punya sisa CT > 0, ' || count(*) filter (where awal_berlaku is null) || ' staf tanpa periode berlaku' from ($Q_SALDO) t"
+  psql_bioku "$W_KUNCI select row_to_json(t) from ($Q_STAF) t order by t.nama limit 2"
+  psql_bioku "$W_KUNCI select row_to_json(t) from ($Q_SALDO) t order by t.no_karyawan limit 2"
+  psql_bioku "$W_KUNCI select 'saldo: ' || count(*) filter (where sisa > 0) || ' staf punya sisa CT > 0, ' || count(*) filter (where awal_berlaku is null) || ' staf tanpa periode berlaku' from ($Q_SALDO) t"
   echo "(mode --kering: tidak ada yang dikirim)"
   exit 0
 fi
@@ -89,37 +116,34 @@ case "$CLOUD_SERVICE_KEY" in
   eyJ*) OTENTIK+=(-H "Authorization: Bearer $CLOUD_SERVICE_KEY") ;;
 esac
 
-kirim() {  # kirim <tabel> <json>
-  curl -sS -f -X POST "$REST/$1" \
-    "${OTENTIK[@]}" \
-    -H "Content-Type: application/json" \
-    -H "Content-Profile: cuti_staf" \
-    -H "Prefer: resolution=merge-duplicates,return=minimal" \
-    --data-binary @- <<<"$2"
-}
+agg() { echo "coalesce((select json_agg(t) from ($1) t), '[]'::json)"; }
+PAKET="$(psql_bioku "$W_KUNCI select json_build_object('p', json_build_object(
+  'staf', $(agg "$Q_STAF"), 'saldo', $(agg "$Q_SALDO"), 'periode', $(agg "$Q_PERIODE"),
+  'riwayat', $(agg "$Q_RIWAYAT"), 'tipe_cuti', $(agg "$Q_TIPE"), 'perusahaan', $(agg "$Q_PT"),
+  'penandatangan', $(agg "$Q_TTD")))")"
 
-hitung_cloud() {  # hitung_cloud <tabel> → jumlah baris di cloud
-  curl -sS -f -o /dev/null -D - "$REST/$1?select=no_karyawan" \
-    "${OTENTIK[@]}" \
-    -H "Accept-Profile: cuti_staf" \
-    -H "Range: 0-0" \
-    -H "Prefer: count=exact" \
-  | tr -d '\r' | awk -F/ 'tolower($0) ~ /^content-range:/ {print $2}'
-}
+HASIL="$(curl -sS --fail-with-body -X POST "$REST/rpc/terima_sinkron" \
+  "${OTENTIK[@]}" \
+  -H "Content-Type: application/json" \
+  -H "Content-Profile: cuti_staf" \
+  --data-binary @- <<<"$PAKET")" || { echo "GAGAL: cloud menolak sinkron: $HASIL" >&2; exit 1; }
 
-# staf dulu: saldo_bioku punya kunci asing ke staf
-[ "$N_STAF" -gt 0 ] && kirim staf "$STAF_JSON"
-[ "$N_SALDO" -gt 0 ] && kirim saldo_bioku "$SALDO_JSON"
-[ "$N_RIWAYAT" -gt 0 ] && kirim riwayat_bioku "$RIWAYAT_JSON"
+angka() { sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p" <<<"$HASIL"; }
+C_STAF="$(angka staf)"; C_SALDO="$(angka saldo)"; C_PERIODE="$(angka periode)"; C_RIWAYAT="$(angka riwayat)"
+C_TIPE="$(angka tipe_cuti)"; C_PT="$(angka perusahaan)"; C_TTD="$(angka penandatangan)"
 
-C_STAF="$(hitung_cloud staf)"
-C_SALDO="$(hitung_cloud saldo_bioku)"
-C_RIWAYAT="$(hitung_cloud riwayat_bioku)"
-
-# Cloud boleh punya lebih (staf yang sudah dihapus dari Bioku tetap disimpan), tidak boleh kurang.
-if [ -z "$C_STAF" ] || [ "$C_STAF" -lt "$N_STAF" ] || [ -z "$C_SALDO" ] || [ "$C_SALDO" -lt "$N_SALDO" ] \
-   || [ -z "$C_RIWAYAT" ] || [ "$C_RIWAYAT" -lt "$N_RIWAYAT" ]; then
-  echo "GAGAL: lokal staf $N_STAF / saldo $N_SALDO / riwayat $N_RIWAYAT, cloud staf ${C_STAF:-?} / saldo ${C_SALDO:-?} / riwayat ${C_RIWAYAT:-?}" >&2
+# Salinan murni harus SAMA persis; staf/saldo/tipe boleh lebih (yang sudah tidak ada di Bioku tetap disimpan).
+salah=""
+for pasang in "staf:$N_STAF:$C_STAF:>=" "saldo:$N_SALDO:$C_SALDO:>=" "tipe_cuti:$N_TIPE:$C_TIPE:>=" \
+              "periode:$N_PERIODE:$C_PERIODE:=" "riwayat:$N_RIWAYAT:$C_RIWAYAT:=" \
+              "perusahaan:$N_PT:$C_PT:=" "penandatangan:$N_TTD:$C_TTD:="; do
+  IFS=: read -r nama lokal cloud aturan <<<"$pasang"
+  if [ -z "$cloud" ]; then salah+=" $nama(cloud tidak menjawab)"; continue; fi
+  if [ "$aturan" = "=" ] && [ "$cloud" -ne "$lokal" ]; then salah+=" $nama(lokal $lokal, cloud $cloud)"; fi
+  if [ "$aturan" = ">=" ] && [ "$cloud" -lt "$lokal" ]; then salah+=" $nama(lokal $lokal, cloud $cloud)"; fi
+done
+if [ -n "$salah" ]; then
+  echo "GAGAL: jumlah tidak cocok:$salah" >&2
   exit 1
 fi
-echo "OK: staf $N_STAF, saldo $N_SALDO, riwayat $N_RIWAYAT (cloud: staf $C_STAF, saldo $C_SALDO, riwayat $C_RIWAYAT)"
+echo "OK: staf $N_STAF, saldo $N_SALDO, periode $N_PERIODE, riwayat $N_RIWAYAT, tipe $N_TIPE, perusahaan $N_PT, penandatangan $N_TTD"

@@ -16,13 +16,17 @@ gagal=0
 cek() { if ! grep -qF -- "$1" <<<"$out"; then echo "GAGAL: tidak ada '$1'"; gagal=1; fi; }
 tolak() { if grep -qF -- "$1" <<<"$out"; then echo "GAGAL: tidak boleh ada '$1'"; gagal=1; fi; }
 [ "$kode" -eq 0 ] || { echo "GAGAL: exit $kode"; gagal=1; }
-cek 'staf: 3 baris, saldo: 3 baris, riwayat: 2 baris'
-cek '"no_karyawan":"S001","hak":24,"terpakai":13,"sisa":11,"awal_berlaku":"2025-01-16"'
+cek 'staf: 3 baris, saldo: 3 baris, periode: 2 baris, riwayat: 3 baris'
+cek 'tipe cuti: 3, perusahaan: 1, penandatangan: 2'
 cek '"departemen":"Human Resource"'
-cek '"no_karyawan":"S002"'
-cek '"nik":"N001"'
+cek "\"kunci\":\"$(printf 'KTP:3201000000000001' | md5sum | cut -c1-32)\",\"utuh\":true"
+tolak 'KTP:'
+cek '"bagian_nama":"Bagian Satu"'
+cek '"atasan_1_nama":"Budi Tanpa Saldo"'
+cek '"nik_kartu":"L001","masuk_kartu":"2019-01-01"'
+cek '"no_karyawan":"S001","hak":24,"terpakai":13,"sisa":11,"awal_berlaku":"2025-01-16"'
 tolak 'Dodi'
-tolak 'Non staf'
 tolak '3201000000000001'
 tolak '0811'
+tolak 'Jl. Rahasia'
 [ "$gagal" -eq 0 ] && echo "UJI KERING LULUS" || exit 1

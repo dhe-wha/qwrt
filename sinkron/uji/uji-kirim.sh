@@ -26,6 +26,7 @@ docker exec -i bioku-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$dir/bioku
 docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/001_skema_cuti_staf.sql" >/dev/null 2>&1
 docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/003_saldo_bioku.sql" >/dev/null 2>&1
 docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/004_riwayat_bioku.sql" >/dev/null 2>&1
+docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/005_form_kartu_setting.sql" >/dev/null 2>&1
 docker exec cloud-tiruan psql -q -U supabase_admin -d postgres -c "alter role authenticator with login password 'uji'" >/dev/null
 
 docker run -d --name rest-tiruan --network $NET -p 127.0.0.1:3999:3000 \
@@ -53,24 +54,33 @@ out="$(BIOKU_DB=bioku-tiruan ENV_FILE="$tmp/env" bash "$root/sinkron/sinkron-sta
 grep -q "harus 600" <<<"$out" || lapor "GAGAL: env berizin 644 seharusnya ditolak: $out"
 
 chmod 600 "$tmp/env"
+q() { docker exec cloud-tiruan psql -U postgres -At -c "$1"; }
 out="$(BIOKU_DB=bioku-tiruan ENV_FILE="$tmp/env" bash "$root/sinkron/sinkron-staf.sh" 2>&1)" || lapor "GAGAL: kirim pertama exit≠0: $out"
 echo "$out"
-grep -q "OK: staf 3, saldo 3, riwayat 2" <<<"$out" || lapor "GAGAL: kirim pertama"
-r="$(docker exec cloud-tiruan psql -U postgres -At -c "select string_agg(id||':'||nama_tipe||':'||coalesce(mulai::text,'-'), ',' order by id) from cuti_staf.riwayat_bioku")"
-[ "$r" = "101:Cuti Tahunan:2026-06-05,102:XX:-" ] || lapor "GAGAL: riwayat di cloud '$r'"
-tk="$(docker exec cloud-tiruan psql -U postgres -At -c "select count(*) from information_schema.columns where table_schema='cuti_staf' and table_name='riwayat_bioku' and column_name='no_telp'")"
-[ "$tk" = 0 ] || lapor "GAGAL: no_telp ikut tersalin"
-v="$(docker exec cloud-tiruan psql -U postgres -At -c "select string_agg(no_karyawan||'='||sisa, ',' order by no_karyawan) from cuti_staf.v_saldo_cuti")"
-[ "$v" = "S001=11,S002=0,S003=0" ] || lapor "GAGAL: sisa di cloud '$v', harus S001=11,S002=0,S003=0"
+grep -q "OK: staf 3, saldo 3, periode 2, riwayat 3, tipe 3, perusahaan 1, penandatangan 2" <<<"$out" || lapor "GAGAL: kirim pertama"
+[ "$(q "select string_agg(id::text, ',' order by id) from cuti_staf.riwayat_bioku")" = "101,102,104" ] || lapor "GAGAL: riwayat cloud $(q "select string_agg(id::text, ',' order by id) from cuti_staf.riwayat_bioku")"
+K1="$(printf 'KTP:3201000000000001' | md5sum | cut -c1-32)"
+[ "$(q "select string_agg(id||':'||kunci, ',' order by id) from cuti_staf.periode_bioku")" = "1:$K1,2:$K1" ] || lapor "GAGAL: periode cloud"
+[ "$(q "select count(*) from cuti_staf.staf where kunci like '%3201%'")" = 0 ] || lapor "GAGAL: nomor KTP terbaca di cloud"
+[ "$(q "select kunci||':'||utuh||':'||coalesce(nik_kartu,'-') from cuti_staf.staf where no_karyawan='S003'")" = "KRY:S003:false:-" ] || lapor "GAGAL: staf tanpa identitas"
+[ "$(q "select string_agg(perusahaan||'|'||level||'='||nama, ',' order by level) from cuti_staf.penandatangan")" = "BJA|Direktur=Budi Tanpa Saldo,BJA|HR-GA=Ani Staf" ] || lapor "GAGAL: penandatangan"
+[ "$(q "select count(*) from information_schema.columns where table_schema='cuti_staf' and column_name in ('no_ktp','telp','no_rekening','alamat')")" = 0 ] || lapor "GAGAL: kolom pribadi ada di cloud"
+# saldo cloud dari periode yang tersalin (aturan Bioku): cuti nomor lama 2019-06-03 diambil sebelum periode
+# 2019 matang → pinjam 2; periode 2019 hangus; cuti 2026-06-05: periode 2026 melunasi pinjaman 2 dulu, lalu dipotong 2 → 12-2-2 = 8
+[ "$(q "select saldo from cuti_staf.saldo_pada('S001', date '2026-12-01', null, 'CT')")" = 8 ] || lapor "GAGAL: saldo_pada S001 $(q "select saldo from cuti_staf.saldo_pada('S001', date '2026-12-01', null, 'CT')")"
 
-# ubah di Bioku: Budi keluar → status berubah di cloud, tidak dihapus; jalankan ulang → idempoten
-docker exec bioku-tiruan psql -q -U postgres -c "update karyawan set status='Non Aktif' where no_karyawan='S002'" >/dev/null
+# data web tidak boleh tersentuh sinkron
+q "insert into cuti_staf.pengajuan_cuti(no_karyawan, type_cuti, mulai, sampai, jumlah_hari, tanggal_cuti) values ('S001','CT','2026-12-21','2026-12-21',1,'[\"2026-12-21\"]')" >/dev/null
+q "insert into cuti_staf.periode_web(kunci, tipe_cuti, jumlah, awal, akhir) values ('$K1','CT',2,'2026-01-01','2026-01-31')" >/dev/null
+
+# di Bioku: Budi keluar, periode nomor lama dihapus, riwayat 102 dihapus → sinkron kedua
+docker exec bioku-tiruan psql -q -U postgres -c "update karyawan set status='Non Aktif' where no_karyawan='S002'; delete from saldo_cuti_periode where id=2; delete from pengajuan_cuti where id=102" >/dev/null
 out="$(BIOKU_DB=bioku-tiruan ENV_FILE="$tmp/env" bash "$root/sinkron/sinkron-staf.sh" 2>&1)" || lapor "GAGAL: kirim kedua exit≠0: $out"
-grep -q "OK: staf 3, saldo 3, riwayat 2 (cloud: staf 3, saldo 3, riwayat 2)" <<<"$out" || lapor "GAGAL: kirim kedua tidak idempoten: $out"
-st="$(docker exec cloud-tiruan psql -U postgres -At -c "select status from cuti_staf.staf where no_karyawan='S002'")"
-[ "$st" = "Non Aktif" ] || lapor "GAGAL: status S002 di cloud '$st', harus 'Non Aktif'"
-ktp="$(docker exec cloud-tiruan psql -U postgres -At -c "select count(*) from information_schema.columns where table_schema='cuti_staf' and column_name in ('no_ktp','telp','no_rekening')")"
-[ "$ktp" = "0" ] || lapor "GAGAL: kolom pribadi ada di cloud"
+grep -q "OK: staf 3, saldo 3, periode 1, riwayat 2" <<<"$out" || lapor "GAGAL: kirim kedua: $out"
+[ "$(q "select status from cuti_staf.staf where no_karyawan='S002'")" = "Non Aktif" ] || lapor "GAGAL: status S002 tidak berubah"
+[ "$(q "select count(*) from cuti_staf.periode_bioku")" = 1 ] || lapor "GAGAL: periode yang dihapus di Bioku masih ada di cloud"
+[ "$(q "select count(*) from cuti_staf.pengajuan_cuti")" = 1 ] || lapor "GAGAL: pengajuan web tersentuh sinkron"
+[ "$(q "select count(*) from cuti_staf.periode_web")" = 1 ] || lapor "GAGAL: periode web tersentuh sinkron"
 
 # anon (kunci publik di web) tidak boleh membaca staf
 anon="$(curl -s "http://127.0.0.1:3999/staf?select=nama" -H "Accept-Profile: cuti_staf" -H "Authorization: Bearer $(jwt anon)")"

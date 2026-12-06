@@ -356,22 +356,22 @@ begin
       sisa = excluded.sisa, awal_berlaku = excluded.awal_berlaku,
       hangus_berikutnya = excluded.hangus_berikutnya, disinkron_pada = excluded.disinkron_pada;
 
-    delete from cuti_staf.perusahaan;
+    delete from cuti_staf.perusahaan where true;    -- "where true": safeupdate Supabase menolak DELETE tanpa WHERE lewat API
     insert into cuti_staf.perusahaan(kode, nama)
     select x.kode, x.nama from jsonb_to_recordset(p->'perusahaan') as x(kode text, nama text);
 
-    delete from cuti_staf.penandatangan;
+    delete from cuti_staf.penandatangan where true;
     insert into cuti_staf.penandatangan(perusahaan, level, nama)
     select x.perusahaan, x.level, x.nama from jsonb_to_recordset(p->'penandatangan') as x(perusahaan text, level text, nama text);
 
-    delete from cuti_staf.periode_bioku;
+    delete from cuti_staf.periode_bioku where true;
     insert into cuti_staf.periode_bioku(id, kunci, no_karyawan, tipe_cuti, periode, jumlah, awal, akhir, tgl_hangus, catatan)
     select x.id, x.kunci, x.no_karyawan, coalesce(x.tipe_cuti, 'CT'), x.periode, coalesce(x.jumlah, 0),
            x.awal, x.akhir, x.tgl_hangus, x.catatan
       from jsonb_to_recordset(p->'periode') as x(id bigint, kunci text, no_karyawan text, tipe_cuti text,
              periode int, jumlah int, awal date, akhir date, tgl_hangus date, catatan text);
 
-    delete from cuti_staf.riwayat_bioku;
+    delete from cuti_staf.riwayat_bioku where true;
     insert into cuti_staf.riwayat_bioku(id, kunci, no_karyawan, tgl_pengajuan, kode_tipe, nama_tipe, mulai, sampai,
                                         jumlah_hari, keterangan, delegasi, status, tgl_matang, saldo_awal, sisa_saldo, tanggal_cuti)
     select x.id, x.kunci, x.no_karyawan, x.tgl_pengajuan, x.kode_tipe, x.nama_tipe, x.mulai, x.sampai,
