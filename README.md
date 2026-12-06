@@ -21,8 +21,14 @@ Hasil yang diharapkan: `SKEMA OK: 4 tabel di cuti_staf, RLS aktif di semuanya, p
 Berkas ini tidak menyentuh tabel lain di proyek. Kalau `cuti_staf` sudah ada, berkas berhenti
 tanpa mengubah apa pun.
 
-Lalu tempel isi `cloud/002_uji_skema.sql`, lalu Run. Hasil yang diharapkan: `UJI LULUS`.
-Uji ini tidak meninggalkan data apa pun.
+Lalu jalankan `cloud/003_saldo_bioku.sql` dengan cara yang sama. Hasil yang diharapkan:
+satu baris `003 OK | true | true`.
+
+Terakhir jalankan `cloud/002_uji_skema.sql`. Hasil yang diharapkan: satu baris
+`UJI LULUS | 0 | 0`. Uji ini tidak meninggalkan data apa pun.
+
+SQL Editor tidak menampilkan pesan NOTICE, jadi hasil `Success` tanpa ERROR pada `001`
+sudah berarti berhasil.
 
 ### 2. Pengaturan dashboard
 
@@ -58,7 +64,8 @@ sesuai dengan jenis kuncinya.
 
 ## Sinkron data staf
 
-Stack Supabase Bioku harus menyala (kontainer `supabase-db`).
+Stack Supabase Bioku harus menyala (kontainer `supabase-db`). WSL mematikan diri saat tidak ada
+terminal yang terbuka, jadi jalankan dari terminal WSL yang tetap terbuka sampai sinkron selesai.
 
 Mode coba (hanya membaca Bioku, tidak mengirim apa pun):
 ```bash
@@ -68,20 +75,25 @@ Kirim ke cloud:
 ```bash
 bash /mnt/d/claude/caveman/qwrt/sinkron/sinkron-staf.sh
 ```
-Hasil yang diharapkan: `OK: staf N, hak_cuti M (...)`. Jalankan ulang kapan saja, karena
+Hasil yang diharapkan: `OK: staf N, saldo N (...)`. Jalankan ulang kapan saja, karena
 hasilnya sama. Staf yang keluar tidak dihapus dari cloud; hanya statusnya yang diperbarui.
 
 Kolom yang disalin: no karyawan, NIK, nama, PT, departemen, jabatan, tanggal masuk,
-status, dan hak cuti per tahun. Kolom berikut **tidak** disalin: No KTP, telp, alamat,
+status, dan saldo cuti tahunan menurut Bioku. Kolom berikut **tidak** disalin: No KTP, telp, alamat,
 rekening, dan BPJS.
 
 ## Aturan saldo
 
-- Sisa = hak cuti tahun itu (dari Bioku) dikurangi cuti **Tahunan** berstatus aktif yang
-  mulai di tahun itu.
+- Hak cuti tahunan (CT) dihitung oleh Bioku sendiri lewat fungsi
+  `saldo_cuti_berlaku(no_karyawan, 'CT')`, per periode tanggal masuk dan dengan aturan
+  hangus Bioku. Sinkron menyimpan hasilnya (hak, terpakai, sisa, awal periode) ke `saldo_bioku`.
+- **Sisa di web = sisa Bioku saat sinkron terakhir − cuti Tahunan aktif yang diajukan di
+  web sejak awal periode berlaku.** Web terpisah dari Bioku: pengajuan di web tidak
+  pernah masuk ke Bioku.
 - Tipe cuti lain (Melahirkan, Menikah, Duka, Lainnya) tercatat tetapi tidak memotong saldo.
 - Jumlah hari dihitung sebagai hari kalender, termasuk tanggal mulai dan sampai.
 - Pengajuan yang dibatalkan tidak lagi memotong saldo.
+- Staf yang di Bioku tidak punya periode CT yang berlaku mendapat sisa 0.
 
 ## Uji
 

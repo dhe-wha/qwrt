@@ -691,22 +691,22 @@ async function keluar() { if (sb) await sb.auth.signOut(); location.reload(); }
 
 // =================== data ===================
 const DATA = { staf: [], saldo: new Map(), cuti: [] };
-const kunciSaldo = (no, th) => `${no}|${th}`;
 
 async function muatData() {
   // semua lewat halaman + urutan tetap: satu permintaan bisa terpotong diam-diam di 1000 baris
   const [rs, rv, rc] = await Promise.all([
     L.ambilSemua((a, b) => sb.from('staf').select('no_karyawan,nik,nama,perusahaan,departemen,jabatan,tgl_join,status,disinkron_pada')
       .order('nama').order('no_karyawan').range(a, b)),
-    L.ambilSemua((a, b) => sb.from('v_saldo_cuti').select('no_karyawan,tahun,hak_cuti,terpakai,sisa')
-      .order('no_karyawan').order('tahun').range(a, b)),
+    L.ambilSemua((a, b) => sb.from('v_saldo_cuti')
+      .select('no_karyawan,hak,terpakai_bioku,terpakai_web,sisa,awal_berlaku,hangus_berikutnya,disinkron_pada')
+      .order('no_karyawan').range(a, b)),
     L.ambilSemua((a, b) => sb.from('pengajuan_cuti').select('*, staf(nama,nik)')
       .order('mulai', { ascending: false }).order('id', { ascending: false }).range(a, b)),
   ]);
   const err = rs.error || rv.error || rc.error;
   if (err) { toast2('Gagal memuat data: ' + err.message); return; }
   DATA.staf = rs.data;
-  DATA.saldo = new Map(rv.data.map(r => [kunciSaldo(r.no_karyawan, r.tahun), r]));
+  DATA.saldo = new Map(rv.data.map(r => [r.no_karyawan, r]));
   DATA.cuti = rc.data;
   const akhir = DATA.staf.reduce((a, s) => (s.disinkron_pada > a ? s.disinkron_pada : a), '');
   $('#nStaf').textContent = `${DATA.staf.filter(s => s.status === 'Aktif').length} staf aktif`;
@@ -714,8 +714,11 @@ async function muatData() {
   render();
 }
 
-function saldoDari(no, tahun) {
-  return DATA.saldo.get(kunciSaldo(no, tahun)) || { hak_cuti: 0, terpakai: 0, sisa: 0, kosong: true };
+// Sisa cuti tahunan (CT) = sisa menurut Bioku saat sinkron − Tahunan aktif di web sejak awal periode berlaku.
+function saldoDari(no) {
+  const r = DATA.saldo.get(no);
+  if (!r) return { hak: 0, terpakai_bioku: 0, terpakai_web: 0, sisa: 0, kosong: true };
+  return { ...r, kosong: !r.awal_berlaku };
 }
 
 // =================== kerangka (sidebar tema) ===================
@@ -880,8 +883,7 @@ function halPengajuan(pg) {
 
   function perbarui() {
     const s = DATA.staf.find(x => x.no_karyawan === f.no);
-    const tahun = f.mulai ? +f.mulai.slice(0, 4) : new Date().getFullYear();
-    const sal = s ? saldoDari(s.no_karyawan, tahun) : null;
+    const sal = s ? saldoDari(s.no_karyawan) : null;
     const cek = L.periksaPengajuan({ type_cuti: f.type_cuti, mulai: f.mulai, sampai: f.sampai, sisa: sal ? sal.sisa : 0 });
     pg.querySelector('#fJumlah').value = cek.jumlah_hari ?? '';
     const pesan = !s ? 'Pilih staf dari daftar.' : cek.pesan;
@@ -889,8 +891,10 @@ function halPengajuan(pg) {
     pg.querySelector('#fSimpan').disabled = !s || !cek.ok;
     pg.querySelector('#infoStaf').innerHTML = s ? `
       <h3>${esc(s.nama)}</h3><div class="dsub">${esc(s.no_karyawan)}${s.nik ? ' · NIK ' + esc(s.nik) : ''}</div>
-      <div class="saldo"><div><small>HAK ${tahun}</small><b>${sal.hak_cuti}</b></div><div><small>TERPAKAI</small><b>${sal.terpakai}</b></div><div class="sisa"><small>SISA</small><b>${sal.sisa}</b></div></div>
-      ${sal.kosong ? `<div class="pesan">Hak cuti tahun ${tahun} belum ada di data Bioku (dianggap 0).</div>` : ''}
+      <div class="saldo"><div><small>HAK CT</small><b>${sal.hak}</b></div><div><small>TERPAKAI</small><b>${sal.terpakai_bioku + sal.terpakai_web}</b></div><div class="sisa"><small>SISA</small><b>${sal.sisa}</b></div></div>
+      ${sal.kosong
+        ? '<div class="pesan">Bioku tidak punya periode cuti tahunan yang berlaku untuk staf ini (dianggap 0).</div>'
+        : `<div class="dsub">Terpakai: ${sal.terpakai_bioku} di Bioku + ${sal.terpakai_web} di web. Periode berlaku sejak ${L.formatTanggal(sal.awal_berlaku)}${sal.hangus_berikutnya ? ', hangus berikutnya ' + L.formatTanggal(sal.hangus_berikutnya) : ''}. Sinkron ${L.formatTanggal(sal.disinkron_pada)}.</div>`}
       <div style="margin-top:10px">
         <div class="kv"><span>Perusahaan</span><b>${esc(s.perusahaan || '-')}</b></div>
         <div class="kv"><span>Departemen</span><b>${esc(s.departemen || '-')}</b></div>
@@ -904,7 +908,7 @@ function halPengajuan(pg) {
   pg.querySelector('#fCuti').addEventListener('submit', async e => {
     e.preventDefault();
     const s = DATA.staf.find(x => x.no_karyawan === f.no);
-    const sal = s ? saldoDari(s.no_karyawan, +f.mulai.slice(0, 4)) : null;
+    const sal = s ? saldoDari(s.no_karyawan) : null;
     const cek = L.periksaPengajuan({ type_cuti: f.type_cuti, mulai: f.mulai, sampai: f.sampai, sisa: sal ? sal.sisa : 0 });
     if (!s || !cek.ok) return;
     const tombol = pg.querySelector('#fSimpan'); tombol.disabled = true;
@@ -979,7 +983,6 @@ function halDaftar(pg) {
 // ---------- Data Staf ----------
 function halStaf(pg) {
   const u = UI.staf;
-  const tahun = new Date().getFullYear();
   pg.innerHTML = `<div class="g"><div class="c wide">
     <div class="alat">
       <label class="csearch">${ic('search')}<input id="sCari" placeholder="Cari nama, no karyawan, NIK..." value="${esc(u.cari)}"></label>
@@ -990,11 +993,11 @@ function halStaf(pg) {
     const rows = L.saringStaf(DATA.staf, u.cari).filter(s =>
       !u.status || (u.status === 'Aktif' ? s.status === 'Aktif' : s.status !== 'Aktif'));
     pg.querySelector('#sTabel').innerHTML = rows.length ? `<table class="t"><thead><tr>
-        <th>NO</th><th>NIK</th><th>NAMA</th><th>PT</th><th>DEPARTEMEN</th><th>JABATAN</th><th>STATUS</th><th class="r">SISA ${tahun}</th></tr></thead><tbody>
+        <th>NO</th><th>NIK</th><th>NAMA</th><th>PT</th><th>DEPARTEMEN</th><th>JABATAN</th><th>STATUS</th><th class="r">SISA CT</th></tr></thead><tbody>
       ${rows.map(s => `<tr><td>${esc(s.no_karyawan)}</td><td>${esc(s.nik || '-')}</td><td><b>${esc(s.nama)}</b></td>
         <td>${esc(s.perusahaan || '-')}</td><td>${esc(s.departemen || '-')}</td><td>${esc(s.jabatan || '-')}</td>
         <td><span class="st ${s.status === 'Aktif' ? 'ok' : 'mut'}">${esc(s.status)}</span></td>
-        <td class="r">${saldoDari(s.no_karyawan, tahun).sisa}</td></tr>`).join('')}
+        <td class="r">${saldoDari(s.no_karyawan).sisa}</td></tr>`).join('')}
       </tbody></table>` : `<div class="kosong">${DATA.staf.length ? 'Tidak ada staf yang cocok.' : 'Belum ada data staf. Jalankan sinkron-staf.sh di WSL.'}</div>`;
   };
   isi();

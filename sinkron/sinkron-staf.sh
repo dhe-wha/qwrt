@@ -33,20 +33,26 @@ Q_STAF="select k.no_karyawan, k.nik, k.nama, k.perusahaan,
            from karyawan k
            left join departemen d on d.kode = k.departemen
           where k.level_karyawan = 'Staf'"
-Q_HAK="select s.no_karyawan, s.tahun, s.hak_cuti
-          from saldo_cuti s
-          join karyawan k on k.no_karyawan = s.no_karyawan
-         where k.level_karyawan = 'Staf'"
+# Saldo cuti tahunan (CT) dihitung fungsi Bioku sendiri (periode tanggal masuk + hangus).
+# Satu baris per staf; staf tanpa periode berlaku dikirim 0 supaya nilai lama di cloud tertimpa.
+Q_SALDO="select k.no_karyawan,
+                coalesce(b.hak, 0) as hak, coalesce(b.terpakai, 0) as terpakai, coalesce(b.sisa, 0) as sisa,
+                b.awal_berlaku, b.hangus_berikutnya, now() as disinkron_pada
+           from karyawan k
+           left join lateral saldo_cuti_berlaku(k.no_karyawan, 'CT') b on true
+          where k.level_karyawan = 'Staf'"
 
 STAF_JSON="$(psql_bioku "select coalesce(json_agg(t order by t.nama), '[]') from ($Q_STAF) t")"
-HAK_JSON="$(psql_bioku "select coalesce(json_agg(t), '[]') from ($Q_HAK) t")"
+SALDO_JSON="$(psql_bioku "select coalesce(json_agg(t), '[]') from ($Q_SALDO) t")"
 N_STAF="$(psql_bioku "select count(*) from ($Q_STAF) t")"
-N_HAK="$(psql_bioku "select count(*) from ($Q_HAK) t")"
-echo "staf: $N_STAF baris, hak_cuti: $N_HAK baris"
+N_SALDO="$(psql_bioku "select count(*) from ($Q_SALDO) t")"
+echo "staf: $N_STAF baris, saldo: $N_SALDO baris"
 
 if [ "$KERING" -eq 1 ]; then
   echo "contoh:"
   psql_bioku "select row_to_json(t) from ($Q_STAF) t order by t.nama limit 2"
+  psql_bioku "select row_to_json(t) from ($Q_SALDO) t order by t.no_karyawan limit 2"
+  psql_bioku "select 'saldo: ' || count(*) filter (where sisa > 0) || ' staf punya sisa CT > 0, ' || count(*) filter (where awal_berlaku is null) || ' staf tanpa periode berlaku' from ($Q_SALDO) t"
   echo "(mode --kering: tidak ada yang dikirim)"
   exit 0
 fi
@@ -91,16 +97,16 @@ hitung_cloud() {  # hitung_cloud <tabel> → jumlah baris di cloud
   | tr -d '\r' | awk -F/ 'tolower($0) ~ /^content-range:/ {print $2}'
 }
 
-# staf dulu: hak_cuti punya kunci asing ke staf
+# staf dulu: saldo_bioku punya kunci asing ke staf
 [ "$N_STAF" -gt 0 ] && kirim staf "$STAF_JSON"
-[ "$N_HAK" -gt 0 ] && kirim hak_cuti "$HAK_JSON"
+[ "$N_SALDO" -gt 0 ] && kirim saldo_bioku "$SALDO_JSON"
 
 C_STAF="$(hitung_cloud staf)"
-C_HAK="$(hitung_cloud hak_cuti)"
+C_SALDO="$(hitung_cloud saldo_bioku)"
 
 # Cloud boleh punya lebih (staf yang sudah dihapus dari Bioku tetap disimpan), tidak boleh kurang.
-if [ -z "$C_STAF" ] || [ "$C_STAF" -lt "$N_STAF" ] || [ -z "$C_HAK" ] || [ "$C_HAK" -lt "$N_HAK" ]; then
-  echo "GAGAL: lokal staf $N_STAF / hak_cuti $N_HAK, cloud staf ${C_STAF:-?} / hak_cuti ${C_HAK:-?}" >&2
+if [ -z "$C_STAF" ] || [ "$C_STAF" -lt "$N_STAF" ] || [ -z "$C_SALDO" ] || [ "$C_SALDO" -lt "$N_SALDO" ]; then
+  echo "GAGAL: lokal staf $N_STAF / saldo $N_SALDO, cloud staf ${C_STAF:-?} / saldo ${C_SALDO:-?}" >&2
   exit 1
 fi
-echo "OK: staf $N_STAF, hak_cuti $N_HAK (cloud: staf $C_STAF, hak_cuti $C_HAK)"
+echo "OK: staf $N_STAF, saldo $N_SALDO (cloud: staf $C_STAF, saldo $C_SALDO)"

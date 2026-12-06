@@ -25,7 +25,9 @@ ANON="$(jwt anon)"; SERVICE="$(jwt service_role)"
 turun
 docker network create $NET >/dev/null
 docker run -d --name e2e-db --network $NET -e POSTGRES_PASSWORD=uji $IMG_DB >/dev/null
-for i in $(seq 1 60); do docker exec e2e-db pg_isready -U postgres -q && break; sleep 2; done; sleep 5
+for i in $(seq 1 60); do docker exec e2e-db pg_isready -U postgres -q && break; sleep 2; done
+siap() { for i in $(seq 1 90); do [ "$(docker exec -e PGPASSWORD=uji "$1" psql -h 127.0.0.1 -U postgres -At -c "select pg_has_role('postgres','authenticated','member')" 2>/dev/null)" = t ] && sleep 3 && [ "$(docker exec -e PGPASSWORD=uji "$1" psql -h 127.0.0.1 -U postgres -At -c "select 1" 2>/dev/null)" = 1 ] && return 0; sleep 2; done; echo "DB $1 tidak siap"; return 1; }
+siap e2e-db
 docker exec e2e-db psql -q -U supabase_admin -d postgres -c "alter role authenticator with login password 'uji'; alter role supabase_auth_admin with login password 'uji';" >/dev/null
 
 docker run -d --name e2e-auth --network $NET \
@@ -39,13 +41,16 @@ for i in $(seq 1 60); do docker exec e2e-db psql -U postgres -At -c "select to_r
 
 docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/001_skema_cuti_staf.sql" >/dev/null 2>&1 \
   || { echo "skema gagal"; docker exec -i e2e-db psql -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/001_skema_cuti_staf.sql" | tail -3; exit 1; }
+docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/003_saldo_bioku.sql" >/dev/null 2>&1 \
+  || { echo "003 gagal"; exit 1; }
 docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
 insert into cuti_staf.staf(no_karyawan,nik,nama,perusahaan,departemen,jabatan,tgl_join,status) values
  ('S001','N001','Ani Staf','BJA','Human Resource','Staff HR','2020-01-06','Aktif'),
  ('S002','N002','Budi Santoso','BTL','Finance','Admin','2024-02-01','Aktif'),
  ('S003',null,'Cici Keluar','IGL','Human Resource','Kasir','2019-05-05','Non Aktif'),
  ('S004','N004','Dewi <b>Uji</b>','BJA',null,null,null,'Aktif');
-insert into cuti_staf.hak_cuti values ('S001',2026,12),('S003',2026,12);
+insert into cuti_staf.saldo_bioku(no_karyawan,hak,terpakai,sisa,awal_berlaku,hangus_berikutnya) values
+ ('S001',24,13,11,'2025-01-16','2027-01-16'),('S003',12,0,12,'2025-05-05','2027-05-05');
 insert into cuti_staf.pengguna values ('pemilik@uji.local');
 SQL
 

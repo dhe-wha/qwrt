@@ -12,19 +12,30 @@ begin
   begin  -- sub-blok: semua perubahan di dalamnya dibatalkan di akhir
   insert into cuti_staf.staf(no_karyawan, nik, nama, perusahaan, status)
     values ('UJI-1', 'N-UJI', 'Staf Uji', 'BJA', 'Aktif');
-  insert into cuti_staf.hak_cuti(no_karyawan, tahun, hak_cuti) values ('UJI-1', 2026, 12);
+  -- sisa CT dari Bioku saat sinkron: hak 24, terpakai 13, sisa 11, periode berlaku sejak 2025-01-16
+  insert into cuti_staf.saldo_bioku(no_karyawan, hak, terpakai, sisa, awal_berlaku, hangus_berikutnya)
+    values ('UJI-1', 24, 13, 11, '2025-01-16', '2027-01-16');
 
   insert into cuti_staf.pengajuan_cuti(no_karyawan, type_cuti, mulai, sampai, jumlah_hari)
-    values ('UJI-1', 'Tahunan', '2026-03-02', '2026-03-04', 3);
+    values ('UJI-1', 'Tahunan', '2026-03-02', '2026-03-04', 3);           -- dihitung
+  insert into cuti_staf.pengajuan_cuti(no_karyawan, type_cuti, mulai, sampai, jumlah_hari)
+    values ('UJI-1', 'Tahunan', '2024-12-02', '2024-12-03', 2);           -- sebelum periode berlaku: tidak dihitung
   insert into cuti_staf.pengajuan_cuti(no_karyawan, type_cuti, mulai, sampai, jumlah_hari)
     values ('UJI-1', 'Tahunan', '2026-05-11', '2026-05-12', 2) returning id into v_id;
   insert into cuti_staf.pengajuan_cuti(no_karyawan, type_cuti, mulai, sampai, jumlah_hari)
-    values ('UJI-1', 'Menikah', '2026-07-01', '2026-07-03', 3);
-  update cuti_staf.pengajuan_cuti set status = 'batal' where id = v_id;
+    values ('UJI-1', 'Menikah', '2026-07-01', '2026-07-03', 3);           -- bukan Tahunan: tidak dihitung
+  update cuti_staf.pengajuan_cuti set status = 'batal' where id = v_id;   -- batal: tidak dihitung
 
-  select sisa into v_sisa from cuti_staf.v_saldo_cuti where no_karyawan = 'UJI-1' and tahun = 2026;
-  if v_sisa is distinct from 9 then
-    raise exception 'UJI GAGAL: sisa harus 9 (12 - 3 Tahunan aktif), dapat %', v_sisa;
+  select sisa into v_sisa from cuti_staf.v_saldo_cuti where no_karyawan = 'UJI-1';
+  if v_sisa is distinct from 8 then
+    raise exception 'UJI GAGAL: sisa harus 8 (11 dari Bioku - 3 Tahunan web), dapat %', v_sisa;
+  end if;
+
+  -- staf tanpa baris saldo_bioku tetap muncul di view dengan sisa 0
+  insert into cuti_staf.staf(no_karyawan, nama, status) values ('UJI-2', 'Staf Uji Tanpa Saldo', 'Aktif');
+  select sisa into v_sisa from cuti_staf.v_saldo_cuti where no_karyawan = 'UJI-2';
+  if v_sisa is distinct from 0 then
+    raise exception 'UJI GAGAL: staf tanpa saldo Bioku harus sisa 0, dapat %', v_sisa;
   end if;
 
   begin
@@ -68,7 +79,7 @@ begin
     null;  -- semua data uji sudah dibatalkan
   end;
 
-  if exists (select 1 from cuti_staf.staf where no_karyawan = 'UJI-1')
+  if exists (select 1 from cuti_staf.staf where no_karyawan like 'UJI-%')
      or exists (select 1 from cuti_staf.pengguna where email = 'pemilik@uji.invalid') then
     raise exception 'UJI GAGAL: data uji tertinggal';
   end if;
@@ -79,5 +90,5 @@ $uji$;
 -- SQL Editor Supabase tidak menampilkan NOTICE. Baris ini hanya tercapai bila blok di atas
 -- tidak gagal, dan sekaligus membuktikan tidak ada data uji yang tertinggal.
 select 'UJI LULUS' as hasil,
-       (select count(*) from cuti_staf.staf where no_karyawan = 'UJI-1') as staf_uji_tertinggal,
+       (select count(*) from cuti_staf.staf where no_karyawan like 'UJI-%') as staf_uji_tertinggal,
        (select count(*) from cuti_staf.pengguna where email = 'pemilik@uji.invalid') as pengguna_uji_tertinggal;

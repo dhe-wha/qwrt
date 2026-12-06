@@ -20,9 +20,11 @@ docker run -d --name cloud-tiruan --network $NET -e POSTGRES_PASSWORD=uji $IMG >
 for c in bioku-tiruan cloud-tiruan; do
   for i in $(seq 1 60); do docker exec $c pg_isready -U postgres -q && break; sleep 2; done
 done
-sleep 5
+siap() { for i in $(seq 1 90); do [ "$(docker exec -e PGPASSWORD=uji "$1" psql -h 127.0.0.1 -U postgres -At -c "select pg_has_role('postgres','authenticated','member')" 2>/dev/null)" = t ] && sleep 3 && [ "$(docker exec -e PGPASSWORD=uji "$1" psql -h 127.0.0.1 -U postgres -At -c "select 1" 2>/dev/null)" = 1 ] && return 0; sleep 2; done; echo "DB $1 tidak siap"; return 1; }
+siap bioku-tiruan; siap cloud-tiruan
 docker exec -i bioku-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$dir/bioku_tiruan.sql" >/dev/null
 docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/001_skema_cuti_staf.sql" >/dev/null 2>&1
+docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/003_saldo_bioku.sql" >/dev/null 2>&1
 docker exec cloud-tiruan psql -q -U supabase_admin -d postgres -c "alter role authenticator with login password 'uji'" >/dev/null
 
 docker run -d --name rest-tiruan --network $NET -p 127.0.0.1:3999:3000 \
@@ -52,12 +54,14 @@ grep -q "harus 600" <<<"$out" || lapor "GAGAL: env berizin 644 seharusnya ditola
 chmod 600 "$tmp/env"
 out="$(BIOKU_DB=bioku-tiruan ENV_FILE="$tmp/env" bash "$root/sinkron/sinkron-staf.sh" 2>&1)" || lapor "GAGAL: kirim pertama exit≠0: $out"
 echo "$out"
-grep -q "OK: staf 3, hak_cuti 2" <<<"$out" || lapor "GAGAL: kirim pertama"
+grep -q "OK: staf 3, saldo 3" <<<"$out" || lapor "GAGAL: kirim pertama"
+v="$(docker exec cloud-tiruan psql -U postgres -At -c "select string_agg(no_karyawan||'='||sisa, ',' order by no_karyawan) from cuti_staf.v_saldo_cuti")"
+[ "$v" = "S001=11,S002=0,S003=0" ] || lapor "GAGAL: sisa di cloud '$v', harus S001=11,S002=0,S003=0"
 
 # ubah di Bioku: Budi keluar → status berubah di cloud, tidak dihapus; jalankan ulang → idempoten
 docker exec bioku-tiruan psql -q -U postgres -c "update karyawan set status='Non Aktif' where no_karyawan='S002'" >/dev/null
 out="$(BIOKU_DB=bioku-tiruan ENV_FILE="$tmp/env" bash "$root/sinkron/sinkron-staf.sh" 2>&1)" || lapor "GAGAL: kirim kedua exit≠0: $out"
-grep -q "OK: staf 3, hak_cuti 2 (cloud: staf 3, hak_cuti 2)" <<<"$out" || lapor "GAGAL: kirim kedua tidak idempoten: $out"
+grep -q "OK: staf 3, saldo 3 (cloud: staf 3, saldo 3)" <<<"$out" || lapor "GAGAL: kirim kedua tidak idempoten: $out"
 st="$(docker exec cloud-tiruan psql -U postgres -At -c "select status from cuti_staf.staf where no_karyawan='S002'")"
 [ "$st" = "Non Aktif" ] || lapor "GAGAL: status S002 di cloud '$st', harus 'Non Aktif'"
 ktp="$(docker exec cloud-tiruan psql -U postgres -At -c "select count(*) from information_schema.columns where table_schema='cuti_staf' and column_name in ('no_ktp','telp','no_rekening')")"
