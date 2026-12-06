@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# =============================================================
+# Sinkron data staf dari Supabase lokal Bioku ke Supabase cloud (skema cuti_staf).
+#
+# Pemakaian (di WSL):
+#   bash sinkron-staf.sh --kering   → hanya membaca Bioku dan mencetak jumlah, tidak mengirim
+#   bash sinkron-staf.sh            → kirim (upsert) ke cloud, lalu cocokkan jumlah
+#
+# Arah satu jalan: Bioku → cloud. Tidak ada yang dihapus di cloud; staf yang keluar
+# hanya berubah kolom status-nya, jadi pengajuan cutinya tetap utuh.
+# Kunci dibaca dari ~/.config/cuti-staf/env (izin 600), tidak pernah dari repo.
+# =============================================================
+set -euo pipefail
+
+KERING=0
+[ "${1:-}" = "--kering" ] && KERING=1
+BIOKU_DB="${BIOKU_DB:-supabase-db}"
+ENV_FILE="${ENV_FILE:-$HOME/.config/cuti-staf/env}"
+
+if ! docker ps --format '{{.Names}}' | grep -qx "$BIOKU_DB"; then
+  echo "Docker/$BIOKU_DB mati — jalankan dulu stack Supabase Bioku" >&2
+  exit 1
+fi
+
+psql_bioku() {
+  docker exec -i "$BIOKU_DB" psql -U postgres -d postgres -At -v ON_ERROR_STOP=1 -c "$1"
+}
+
+# Kolom sengaja terbatas: tanpa no_ktp, telp, alamat, rekening, BPJS.
+Q_STAF="select k.no_karyawan, k.nik, k.nama, k.perusahaan,
+                coalesce(d.nama, k.departemen) as departemen,
+                k.jabatan, k.tgl_join, k.status, now() as disinkron_pada
+           from karyawan k
+           left join departemen d on d.kode = k.departemen
+          where k.level_karyawan = 'Staf'"
+Q_HAK="select s.no_karyawan, s.tahun, s.hak_cuti
+          from saldo_cuti s
+          join karyawan k on k.no_karyawan = s.no_karyawan
+         where k.level_karyawan = 'Staf'"
+
+STAF_JSON="$(psql_bioku "select coalesce(json_agg(t order by t.nama), '[]') from ($Q_STAF) t")"
+HAK_JSON="$(psql_bioku "select coalesce(json_agg(t), '[]') from ($Q_HAK) t")"
+N_STAF="$(psql_bioku "select count(*) from ($Q_STAF) t")"
+N_HAK="$(psql_bioku "select count(*) from ($Q_HAK) t")"
+echo "staf: $N_STAF baris, hak_cuti: $N_HAK baris"
+
+if [ "$KERING" -eq 1 ]; then
+  echo "contoh:"
+  psql_bioku "select row_to_json(t) from ($Q_STAF) t order by t.nama limit 2"
+  echo "(mode --kering: tidak ada yang dikirim)"
+  exit 0
+fi
+
+# ---------- kirim ----------
+if [ ! -f "$ENV_FILE" ]; then
+  echo "Berkas kunci $ENV_FILE tidak ada. Lihat sinkron/env.contoh" >&2
+  exit 1
+fi
+if [ "$(stat -c %a "$ENV_FILE")" != "600" ]; then
+  echo "Izin $ENV_FILE harus 600. Jalankan: chmod 600 $ENV_FILE" >&2
+  exit 1
+fi
+# shellcheck disable=SC1090
+source "$ENV_FILE"
+: "${CLOUD_URL:?CLOUD_URL kosong di $ENV_FILE}"
+: "${CLOUD_SERVICE_KEY:?CLOUD_SERVICE_KEY kosong di $ENV_FILE}"
+REST="${CLOUD_REST_URL:-$CLOUD_URL/rest/v1}"
+
+kirim() {  # kirim <tabel> <json>
+  curl -sS -f -X POST "$REST/$1" \
+    -H "apikey: $CLOUD_SERVICE_KEY" \
+    -H "Authorization: Bearer $CLOUD_SERVICE_KEY" \
+    -H "Content-Type: application/json" \
+    -H "Content-Profile: cuti_staf" \
+    -H "Prefer: resolution=merge-duplicates,return=minimal" \
+    --data-binary @- <<<"$2"
+}
+
+hitung_cloud() {  # hitung_cloud <tabel> → jumlah baris di cloud
+  curl -sS -f -o /dev/null -D - "$REST/$1?select=no_karyawan" \
+    -H "apikey: $CLOUD_SERVICE_KEY" \
+    -H "Authorization: Bearer $CLOUD_SERVICE_KEY" \
+    -H "Accept-Profile: cuti_staf" \
+    -H "Range: 0-0" \
+    -H "Prefer: count=exact" \
+  | tr -d '\r' | awk -F/ 'tolower($0) ~ /^content-range:/ {print $2}'
+}
+
+# staf dulu: hak_cuti punya kunci asing ke staf
+[ "$N_STAF" -gt 0 ] && kirim staf "$STAF_JSON"
+[ "$N_HAK" -gt 0 ] && kirim hak_cuti "$HAK_JSON"
+
+C_STAF="$(hitung_cloud staf)"
+C_HAK="$(hitung_cloud hak_cuti)"
+
+# Cloud boleh punya lebih (staf yang sudah dihapus dari Bioku tetap disimpan), tidak boleh kurang.
+if [ -z "$C_STAF" ] || [ "$C_STAF" -lt "$N_STAF" ] || [ -z "$C_HAK" ] || [ "$C_HAK" -lt "$N_HAK" ]; then
+  echo "GAGAL: lokal staf $N_STAF / hak_cuti $N_HAK, cloud staf ${C_STAF:-?} / hak_cuti ${C_HAK:-?}" >&2
+  exit 1
+fi
+echo "OK: staf $N_STAF, hak_cuti $N_HAK (cloud: staf $C_STAF, hak_cuti $C_HAK)"
