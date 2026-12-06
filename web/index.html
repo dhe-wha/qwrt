@@ -610,7 +610,9 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}
 </div>
 <div id="tip"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- versi dikunci + SRI: rilis CDN yang berubah tidak akan dijalankan. Saat menaikkan versi, hitung ulang hash:
+     curl -sL URL | openssl dgst -sha384 -binary | openssl base64 -A -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script src="config.js"></script>
 <script src="cuti-logika.js"></script>
 <script>
@@ -692,10 +694,14 @@ const DATA = { staf: [], saldo: new Map(), cuti: [] };
 const kunciSaldo = (no, th) => `${no}|${th}`;
 
 async function muatData() {
+  // semua lewat halaman + urutan tetap: satu permintaan bisa terpotong diam-diam di 1000 baris
   const [rs, rv, rc] = await Promise.all([
-    sb.from('staf').select('no_karyawan,nik,nama,perusahaan,departemen,jabatan,tgl_join,status,disinkron_pada').order('nama'),
-    sb.from('v_saldo_cuti').select('no_karyawan,tahun,hak_cuti,terpakai,sisa'),
-    sb.from('pengajuan_cuti').select('*, staf(nama,nik)').order('mulai', { ascending: false }),
+    L.ambilSemua((a, b) => sb.from('staf').select('no_karyawan,nik,nama,perusahaan,departemen,jabatan,tgl_join,status,disinkron_pada')
+      .order('nama').order('no_karyawan').range(a, b)),
+    L.ambilSemua((a, b) => sb.from('v_saldo_cuti').select('no_karyawan,tahun,hak_cuti,terpakai,sisa')
+      .order('no_karyawan').order('tahun').range(a, b)),
+    L.ambilSemua((a, b) => sb.from('pengajuan_cuti').select('*, staf(nama,nik)')
+      .order('mulai', { ascending: false }).order('id', { ascending: false }).range(a, b)),
   ]);
   const err = rs.error || rv.error || rc.error;
   if (err) { toast2('Gagal memuat data: ' + err.message); return; }

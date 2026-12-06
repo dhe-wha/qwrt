@@ -66,10 +66,16 @@ source "$ENV_FILE"
 : "${CLOUD_SERVICE_KEY:?CLOUD_SERVICE_KEY kosong di $ENV_FILE}"
 REST="${CLOUD_REST_URL:-$CLOUD_URL/rest/v1}"
 
+# Kunci lama (JWT "eyJ...") dikirim di apikey + Authorization: Bearer.
+# Kunci baru ("sb_secret_...") bukan JWT: hanya di apikey; gateway Supabase menolaknya sebagai Bearer.
+OTENTIK=(-H "apikey: $CLOUD_SERVICE_KEY")
+case "$CLOUD_SERVICE_KEY" in
+  eyJ*) OTENTIK+=(-H "Authorization: Bearer $CLOUD_SERVICE_KEY") ;;
+esac
+
 kirim() {  # kirim <tabel> <json>
   curl -sS -f -X POST "$REST/$1" \
-    -H "apikey: $CLOUD_SERVICE_KEY" \
-    -H "Authorization: Bearer $CLOUD_SERVICE_KEY" \
+    "${OTENTIK[@]}" \
     -H "Content-Type: application/json" \
     -H "Content-Profile: cuti_staf" \
     -H "Prefer: resolution=merge-duplicates,return=minimal" \
@@ -78,8 +84,7 @@ kirim() {  # kirim <tabel> <json>
 
 hitung_cloud() {  # hitung_cloud <tabel> → jumlah baris di cloud
   curl -sS -f -o /dev/null -D - "$REST/$1?select=no_karyawan" \
-    -H "apikey: $CLOUD_SERVICE_KEY" \
-    -H "Authorization: Bearer $CLOUD_SERVICE_KEY" \
+    "${OTENTIK[@]}" \
     -H "Accept-Profile: cuti_staf" \
     -H "Range: 0-0" \
     -H "Prefer: count=exact" \

@@ -26,7 +26,13 @@ Uji ini tidak meninggalkan data apa pun.
 ### 2. Pengaturan dashboard
 
 1. Settings → Data API → Exposed schemas: **tambahkan** `cuti_staf`. Jangan hapus yang sudah ada.
-2. Authentication → Sign In / Providers → Email: matikan "Allow new users to sign up".
+2. Authentication → Sign In / Providers → Email. Pengaturan ini berlaku untuk **seluruh
+   proyek**, termasuk aplikasi lain yang memakai proyek yang sama:
+   - "Confirm email" harus **tetap menyala**. Inilah yang mencegah orang lain mendaftar
+     dengan email Anda lalu masuk ke web ini.
+   - Matikan "Allow new users to sign up" **hanya** kalau aplikasi lain di proyek ini
+     tidak butuh pendaftaran. Kalau butuh, biarkan menyala. Web ini tetap aman karena
+     hanya email di tabel `cuti_staf.pengguna` yang bisa membaca data.
 3. Authentication → Users → Add user: buat akun login (email + password), centang auto confirm.
 4. SQL Editor: daftarkan email itu sebagai pengguna web ini:
    `insert into cuti_staf.pengguna(email) values ('email-login-anda');`
@@ -48,7 +54,9 @@ cp /mnt/d/claude/caveman/qwrt/sinkron/env.contoh ~/.config/cuti-staf/env
 ```bash
 chmod 600 ~/.config/cuti-staf/env
 ```
-Lalu buka `~/.config/cuti-staf/env` dan isi `CLOUD_SERVICE_KEY` dengan kunci `service_role`.
+Lalu buka `~/.config/cuti-staf/env` dan isi `CLOUD_SERVICE_KEY`. Boleh kunci lama `service_role`
+(diawali `eyJ`) atau kunci baru secret (diawali `sb_secret_`). Skrip memilih cara kirim yang
+sesuai dengan jenis kuncinya.
 
 ## Sinkron data staf
 
@@ -88,6 +96,9 @@ bash sinkron/uji/uji-kering.sh
 ```
 ```bash
 bash sinkron/uji/uji-kirim.sh
+```
+```bash
+bash sinkron/uji/uji-kunci.sh
 ```
 ```bash
 bash tests/e2e/tumpukan.sh naik

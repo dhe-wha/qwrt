@@ -51,7 +51,7 @@ SQL
 
 docker run -d --name e2e-rest --network $NET \
   -e PGRST_DB_URI="postgres://authenticator:uji@e2e-db:5432/postgres" -e PGRST_DB_SCHEMAS="public,cuti_staf" \
-  -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET="$SECRET" postgrest/postgrest:v14.12 >/dev/null
+  -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET="$SECRET" -e PGRST_DB_MAX_ROWS=1000 postgrest/postgrest:v14.12 >/dev/null
 
 conf="$(mktemp -d)"; chmod 755 "$conf"
 cat > "$conf/default.conf" <<NGX

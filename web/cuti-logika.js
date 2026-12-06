@@ -54,5 +54,19 @@
     return `${String(d.getUTCDate()).padStart(2, '0')} ${BULAN[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
   }
 
-  return { TIPE_CUTI, hitungHari, saringStaf, periksaPengajuan, formatTanggal };
+
+  /** Ambil semua baris lewat halaman berukuran `ukuran`. PostgREST memotong diam-diam di
+      max-rows (Supabase: 1000), jadi satu permintaan saja bisa kehilangan baris.
+      ambilHalaman(dari, sampai) → Promise<{data, error}>, indeks inklusif. */
+  async function ambilSemua(ambilHalaman, ukuran = 1000) {
+    const semua = [];
+    for (let dari = 0; ; dari += ukuran) {
+      const { data, error } = await ambilHalaman(dari, dari + ukuran - 1);
+      if (error) return { data: null, error };
+      semua.push(...data);
+      if (data.length < ukuran) return { data: semua, error: null };
+    }
+  }
+
+  return { TIPE_CUTI, hitungHari, saringStaf, periksaPengajuan, formatTanggal, ambilSemua };
 });
