@@ -16,12 +16,13 @@ gagal=0
 cek() { if ! grep -qF -- "$1" <<<"$out"; then echo "GAGAL: tidak ada '$1'"; gagal=1; fi; }
 tolak() { if grep -qF -- "$1" <<<"$out"; then echo "GAGAL: tidak boleh ada '$1'"; gagal=1; fi; }
 [ "$kode" -eq 0 ] || { echo "GAGAL: exit $kode"; gagal=1; }
-cek 'staf: 3 baris, saldo: 3 baris'
+cek 'staf: 3 baris, saldo: 3 baris, riwayat: 2 baris'
 cek '"no_karyawan":"S001","hak":24,"terpakai":13,"sisa":11,"awal_berlaku":"2025-01-16"'
 cek '"departemen":"Human Resource"'
 cek '"no_karyawan":"S002"'
 cek '"nik":"N001"'
 tolak 'Dodi'
+tolak 'Non staf'
 tolak '3201000000000001'
 tolak '0811'
 [ "$gagal" -eq 0 ] && echo "UJI KERING LULUS" || exit 1

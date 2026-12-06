@@ -68,5 +68,42 @@
     }
   }
 
-  return { TIPE_CUTI, hitungHari, saringStaf, periksaPengajuan, formatTanggal, ambilSemua };
+
+  const LABEL_STATUS = { aktif: 'Aktif', batal: 'Batal', riwayat: 'Riwayat', draft: 'Draft', dicetak: 'Dicetak',
+    ditandatangani: 'Ditandatangani', hangus: 'Hangus' };
+
+  /** Satukan pengajuan web dan riwayat Bioku jadi satu daftar berbentuk sama.
+      web: baris pengajuan_cuti (dengan staf{nama,nik}); bioku: baris riwayat_bioku;
+      staf: Map no_karyawan → {nama, nik}. Urut tanggal mulai terbaru; tanpa tanggal di akhir. */
+  function gabungPengajuan(web, bioku, staf) {
+    const baris = [];
+    for (const c of web || []) {
+      baris.push({ sumber: 'web', id: c.id, no_karyawan: c.no_karyawan,
+        nama: c.staf?.nama || staf?.get(c.no_karyawan)?.nama || c.no_karyawan,
+        nik: c.staf?.nik ?? staf?.get(c.no_karyawan)?.nik ?? null,
+        tgl_pengajuan: c.tgl_pengajuan, tipe: c.type_cuti, mulai: c.mulai, sampai: c.sampai,
+        jumlah_hari: c.jumlah_hari, keterangan: c.keterangan, delegasi: c.delegasi, status: c.status,
+        statusLabel: LABEL_STATUS[c.status] || c.status, batal: c.status === 'batal', bisaBatal: c.status === 'aktif' });
+    }
+    for (const b of bioku || []) {
+      const s = staf?.get(b.no_karyawan);
+      baris.push({ sumber: 'bioku', id: b.id, no_karyawan: b.no_karyawan, nama: s?.nama || b.no_karyawan, nik: s?.nik ?? null,
+        tgl_pengajuan: b.tgl_pengajuan, tipe: b.nama_tipe || b.kode_tipe, mulai: b.mulai, sampai: b.sampai,
+        jumlah_hari: b.jumlah_hari, keterangan: b.keterangan, delegasi: b.delegasi, status: b.status,
+        statusLabel: LABEL_STATUS[b.status] || b.status || '-', batal: b.status === 'batal', bisaBatal: false });
+    }
+    return baris.sort((a, b) => (b.mulai || '').localeCompare(a.mulai || '') || (b.tgl_pengajuan || '').localeCompare(a.tgl_pengajuan || ''));
+  }
+
+  /** Saring daftar gabungan. tahun dari mulai (atau tgl_pengajuan bila mulai kosong);
+      status 'aktif' = semua yang tidak batal; sumber 'web' | 'bioku' | ''. */
+  function saringDaftar(baris, { tahun = '', status = '', cari = '', sumber = '' } = {}) {
+    return baris.filter(r =>
+      (!tahun || String(r.mulai || r.tgl_pengajuan || '').startsWith(tahun)) &&
+      (!status || (status === 'batal' ? r.batal : !r.batal)) &&
+      (!sumber || r.sumber === sumber) &&
+      saringStaf([r], cari).length > 0);
+  }
+
+  return { TIPE_CUTI, hitungHari, saringStaf, periksaPengajuan, formatTanggal, ambilSemua, gabungPengajuan, saringDaftar };
 });

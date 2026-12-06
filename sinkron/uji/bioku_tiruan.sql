@@ -29,3 +29,15 @@ language sql stable as $$
   where v.no = p_no_karyawan and p_tipe = 'CT'
   -- S002 dan S003: tidak punya periode berlaku → fungsi tidak mengembalikan baris
 $$;
+
+-- Riwayat pengajuan cuti Bioku + master tipe (kolom yang dibaca sinkron)
+create table tipe_absensi (kode text primary key, nama text not null);
+insert into tipe_absensi values ('CT','Cuti Tahunan'),('CP','Cuti Panjang');
+create table pengajuan_cuti (
+  id bigint primary key, no_karyawan text references karyawan, tgl_pengajuan date, type_cuti text,
+  mulai date, sampai date, jumlah_hari int, keterangan text, delegasi text, no_telp text, status text
+);
+insert into pengajuan_cuti values
+ (101,'S001','2026-05-12','CT','2026-06-05','2026-06-06',2,'Urusan keluarga','Budi','0811','riwayat'),
+ (102,'S001','2026-11-01','XX',null,null,0,null,null,null,'draft'),          -- tipe tak dikenal, tanggal kosong
+ (103,'N001','2026-05-12','CT','2026-06-05','2026-06-06',2,'Non staf','x',null,'riwayat');  -- non staf: tidak ikut

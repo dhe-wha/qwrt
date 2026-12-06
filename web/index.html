@@ -690,11 +690,11 @@ async function mulai() {
 async function keluar() { if (sb) await sb.auth.signOut(); location.reload(); }
 
 // =================== data ===================
-const DATA = { staf: [], saldo: new Map(), cuti: [] };
+const DATA = { staf: [], saldo: new Map(), cuti: [], riwayat: [] };
 
 async function muatData() {
   // semua lewat halaman + urutan tetap: satu permintaan bisa terpotong diam-diam di 1000 baris
-  const [rs, rv, rc] = await Promise.all([
+  const [rs, rv, rc, rr] = await Promise.all([
     L.ambilSemua((a, b) => sb.from('staf').select('no_karyawan,nik,nama,perusahaan,departemen,jabatan,tgl_join,status,disinkron_pada')
       .order('nama').order('no_karyawan').range(a, b)),
     L.ambilSemua((a, b) => sb.from('v_saldo_cuti')
@@ -702,12 +702,17 @@ async function muatData() {
       .order('no_karyawan').range(a, b)),
     L.ambilSemua((a, b) => sb.from('pengajuan_cuti').select('*, staf(nama,nik)')
       .order('mulai', { ascending: false }).order('id', { ascending: false }).range(a, b)),
+    // riwayat cuti staf dari Bioku: hanya dilihat, tidak bisa diubah dari web
+    L.ambilSemua((a, b) => sb.from('riwayat_bioku')
+      .select('id,no_karyawan,tgl_pengajuan,kode_tipe,nama_tipe,mulai,sampai,jumlah_hari,keterangan,delegasi,status')
+      .order('id').range(a, b)),
   ]);
-  const err = rs.error || rv.error || rc.error;
+  const err = rs.error || rv.error || rc.error || rr.error;
   if (err) { toast2('Gagal memuat data: ' + err.message); return; }
   DATA.staf = rs.data;
   DATA.saldo = new Map(rv.data.map(r => [r.no_karyawan, r]));
   DATA.cuti = rc.data;
+  DATA.riwayat = rr.data;
   const akhir = DATA.staf.reduce((a, s) => (s.disinkron_pada > a ? s.disinkron_pada : a), '');
   $('#nStaf').textContent = `${DATA.staf.filter(s => s.status === 'Aktif').length} staf aktif`;
   $('#tglSinkron').textContent = akhir ? 'sinkron ' + L.formatTanggal(akhir) : 'belum pernah sinkron';
@@ -819,7 +824,7 @@ function pilih(k, first) {
 // =================== halaman ===================
 const UI = {  // keadaan isian yang bertahan saat data dimuat ulang
   form: { no: '', cari: '', tgl_pengajuan: '', type_cuti: 'Tahunan', mulai: '', sampai: '', keterangan: '', delegasi: '', no_telp: '' },
-  daftar: { cari: '', tahun: String(new Date().getFullYear()), status: 'aktif' },
+  daftar: { cari: '', tahun: String(new Date().getFullYear()), status: 'aktif', sumber: '' },
   staf: { cari: '', status: 'Aktif' },
 };
 const hariIni = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -927,33 +932,44 @@ function halPengajuan(pg) {
 // ---------- Daftar Pengajuan ----------
 function halDaftar(pg) {
   const u = UI.daftar;
-  const tahunAda = [...new Set([new Date().getFullYear(), ...DATA.cuti.map(c => +c.mulai.slice(0, 4))])].sort((a, b) => b - a);
+  const stafMap = new Map(DATA.staf.map(x => [x.no_karyawan, x]));
+  const semua = L.gabungPengajuan(DATA.cuti, DATA.riwayat, stafMap);
+  const tahunAda = [...new Set([new Date().getFullYear(),
+    ...semua.map(r => +String(r.mulai || r.tgl_pengajuan || '').slice(0, 4)).filter(Boolean)])].sort((a, b) => b - a);
+  const chips = (id, pilihan, nilai) => `<div class="chips" id="${id}">${pilihan.map(([v, l]) =>
+    `<button data-v="${v}" class="${nilai === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   pg.innerHTML = `<div class="g"><div class="c wide">
     <div class="alat">
       <label class="csearch">${ic('search')}<input id="dCari" placeholder="Cari nama, no karyawan, NIK..." value="${esc(u.cari)}"></label>
       <select id="dTahun" aria-label="Tahun"><option value="">Semua tahun</option>${tahunAda.map(t => `<option${String(t) === u.tahun ? ' selected' : ''}>${t}</option>`).join('')}</select>
-      <div class="chips" id="dStatus">${[['aktif', 'Aktif'], ['batal', 'Batal'], ['', 'Semua']].map(([v, l]) => `<button data-v="${v}" class="${u.status === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+      ${chips('dSumber', [['', 'Semua sumber'], ['web', 'Web'], ['bioku', 'Bioku']], u.sumber)}
+      ${chips('dStatus', [['aktif', 'Aktif'], ['batal', 'Batal'], ['', 'Semua']], u.status)}
     </div>
     <div class="tblwrap" id="dTabel"></div></div></div>`;
 
   const isi = () => {
-    const rows = DATA.cuti.filter(c =>
-      (!u.tahun || c.mulai.startsWith(u.tahun)) && (!u.status || c.status === u.status) &&
-      L.saringStaf([{ nama: c.staf?.nama, no_karyawan: c.no_karyawan, nik: c.staf?.nik }], u.cari).length);
+    const rows = L.saringDaftar(semua, u);
     pg.querySelector('#dTabel').innerHTML = rows.length ? `<table class="t"><thead><tr>
-        <th>DIAJUKAN</th><th>STAF</th><th>TIPE</th><th>MULAI</th><th>SAMPAI</th><th class="r">HARI</th><th>KETERANGAN</th><th>STATUS</th><th></th></tr></thead><tbody>
-      ${rows.map(c => `<tr data-id="${c.id}">
+        <th>DIAJUKAN</th><th>STAF</th><th>TIPE</th><th>MULAI</th><th>SAMPAI</th><th class="r">HARI</th><th>KETERANGAN</th><th>SUMBER</th><th>STATUS</th><th></th></tr></thead><tbody>
+      ${rows.map(c => `<tr data-id="${c.id}" data-sumber="${c.sumber}">
         <td>${L.formatTanggal(c.tgl_pengajuan)}</td>
-        <td><b>${esc(c.staf?.nama || c.no_karyawan)}</b><div class="dsub">${esc(c.no_karyawan)}</div></td>
-        <td>${esc(c.type_cuti)}</td><td>${L.formatTanggal(c.mulai)}</td><td>${L.formatTanggal(c.sampai)}</td>
-        <td class="r">${c.jumlah_hari}</td>
+        <td><b>${esc(c.nama)}</b><div class="dsub">${esc(c.no_karyawan)}</div></td>
+        <td>${esc(c.tipe)}</td><td>${L.formatTanggal(c.mulai)}</td><td>${L.formatTanggal(c.sampai)}</td>
+        <td class="r">${c.jumlah_hari ?? '-'}</td>
         <td class="wrap m">${esc(c.keterangan || '')}${c.delegasi ? `<div class="dsub">Delegasi: ${esc(c.delegasi)}</div>` : ''}</td>
-        <td><span class="st ${c.status === 'aktif' ? 'ok' : 'mut'}">${c.status === 'aktif' ? 'Aktif' : 'Batal'}</span></td>
-        <td class="aksi">${c.status === 'aktif' ? '<button class="mbtn bad" data-batal>Batalkan</button>' : ''}</td></tr>`).join('')}
+        <td><span class="st ${c.sumber === 'web' ? 'info' : 'mut'}">${c.sumber === 'web' ? 'Web' : 'Bioku'}</span></td>
+        <td><span class="st ${c.batal ? 'mut' : 'ok'}">${esc(c.statusLabel)}</span></td>
+        <td class="aksi">${c.bisaBatal ? '<button class="mbtn bad" data-batal>Batalkan</button>' : ''}</td></tr>`).join('')}
       </tbody></table>` : '<div class="kosong">Belum ada pengajuan yang cocok dengan saringan.</div>';
   };
   isi();
 
+  pg.querySelector('#dSumber').addEventListener('click', e => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    u.sumber = b.dataset.v;
+    pg.querySelectorAll('#dSumber button').forEach(x => x.classList.toggle('on', x === b));
+    isi();
+  });
   pg.querySelector('#dCari').addEventListener('input', e => { u.cari = e.target.value; isi(); });
   pg.querySelector('#dTahun').addEventListener('change', e => { u.tahun = e.target.value; isi(); });
   pg.querySelector('#dStatus').addEventListener('click', e => {

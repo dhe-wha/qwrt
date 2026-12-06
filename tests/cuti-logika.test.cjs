@@ -53,3 +53,43 @@ test('ambilSemua tepat kelipatan ukuran berhenti di halaman kosong', async () =>
   const r = await L.ambilSemua(async (dari) => { panggil++; return { data: dari < 2000 ? new Array(1000).fill(1) : [], error: null }; }, 1000);
   assert.equal(r.data.length, 2000); assert.equal(panggil, 3);
 });
+
+const WEB = [{ id: 7, no_karyawan: 'S1', staf: { nama: 'Ani', nik: 'N1' }, tgl_pengajuan: '2026-12-01', type_cuti: 'Tahunan',
+  mulai: '2026-12-21', sampai: '2026-12-22', jumlah_hari: 2, keterangan: 'x', delegasi: null, status: 'aktif' }];
+const BIOKU = [
+  { id: 101, no_karyawan: 'S1', tgl_pengajuan: '2026-05-12', kode_tipe: 'CT', nama_tipe: 'Cuti Tahunan',
+    mulai: '2026-06-05', sampai: '2026-06-06', jumlah_hari: 2, keterangan: 'y', delegasi: 'Budi', status: 'riwayat' },
+  { id: 102, no_karyawan: 'S2', tgl_pengajuan: '2025-11-01', kode_tipe: 'XX', nama_tipe: 'XX',
+    mulai: null, sampai: null, jumlah_hari: 0, keterangan: null, delegasi: null, status: 'batal' },
+];
+const STAF = new Map([['S1', { nama: 'Ani', nik: 'N1' }], ['S2', { nama: 'Budi', nik: null }]]);
+
+test('gabung: web + bioku, urut mulai terbaru, tanggal kosong di akhir', () => {
+  const r = L.gabungPengajuan(WEB, BIOKU, STAF);
+  assert.deepEqual(r.map(x => x.sumber + x.id), ['web7', 'bioku101', 'bioku102']);
+});
+test('gabung: hanya pengajuan web aktif yang bisa dibatalkan', () => {
+  const r = L.gabungPengajuan(WEB, BIOKU, STAF);
+  assert.deepEqual(r.map(x => x.bisaBatal), [true, false, false]);
+});
+test('gabung: label status dan tipe', () => {
+  const r = L.gabungPengajuan(WEB, BIOKU, STAF);
+  assert.deepEqual(r.map(x => [x.tipe, x.statusLabel, x.batal]),
+    [['Tahunan', 'Aktif', false], ['Cuti Tahunan', 'Riwayat', false], ['XX', 'Batal', true]]);
+});
+test('gabung: nama staf riwayat Bioku diambil dari data staf', () => {
+  const r = L.gabungPengajuan(WEB, BIOKU, STAF);
+  assert.equal(r[2].nama, 'Budi');
+});
+test('saringDaftar: tahun memakai mulai, atau tgl pengajuan bila mulai kosong', () => {
+  const r = L.gabungPengajuan(WEB, BIOKU, STAF);
+  assert.deepEqual(L.saringDaftar(r, { tahun: '2025', status: '', cari: '' }).map(x => x.id), [102]);
+});
+test('saringDaftar: status aktif = semua yang tidak batal, dari kedua sumber', () => {
+  const r = L.gabungPengajuan(WEB, BIOKU, STAF);
+  assert.deepEqual(L.saringDaftar(r, { tahun: '', status: 'aktif', cari: '' }).map(x => x.id), [7, 101]);
+});
+test('saringDaftar: cari nama dan sumber', () => {
+  const r = L.gabungPengajuan(WEB, BIOKU, STAF);
+  assert.deepEqual(L.saringDaftar(r, { tahun: '', status: '', cari: 'ani', sumber: 'bioku' }).map(x => x.id), [101]);
+});

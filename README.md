@@ -24,6 +24,8 @@ tanpa mengubah apa pun.
 Lalu jalankan `cloud/003_saldo_bioku.sql` dengan cara yang sama. Hasil yang diharapkan:
 satu baris `003 OK | true | true`.
 
+Lalu jalankan `cloud/004_riwayat_bioku.sql`. Hasil yang diharapkan: `004 OK | true`.
+
 Terakhir jalankan `cloud/002_uji_skema.sql`. Hasil yang diharapkan: satu baris
 `UJI LULUS | 0 | 0`. Uji ini tidak meninggalkan data apa pun.
 
@@ -79,11 +81,12 @@ Kirim ke cloud:
 ```bash
 bash /mnt/d/claude/caveman/qwrt/sinkron/sinkron-staf.sh
 ```
-Hasil yang diharapkan: `OK: staf N, saldo N (...)`. Jalankan ulang kapan saja, karena
+Hasil yang diharapkan: `OK: staf N, saldo N, riwayat M (...)`. Jalankan ulang kapan saja, karena
 hasilnya sama. Staf yang keluar tidak dihapus dari cloud; hanya statusnya yang diperbarui.
 
 Kolom yang disalin: no karyawan, NIK, nama, PT, departemen, jabatan, tanggal masuk,
-status, dan saldo cuti tahunan menurut Bioku. Kolom berikut **tidak** disalin: No KTP, telp, alamat,
+status, saldo cuti tahunan menurut Bioku, dan riwayat pengajuan cuti staf di Bioku (tanpa no telp).
+Riwayat Bioku tampil di Daftar Pengajuan dengan sumber "Bioku" dan tidak bisa diubah dari web. Kolom berikut **tidak** disalin: No KTP, telp, alamat,
 rekening, dan BPJS.
 
 ## Aturan saldo

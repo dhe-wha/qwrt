@@ -43,6 +43,8 @@ docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/001_
   || { echo "skema gagal"; docker exec -i e2e-db psql -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/001_skema_cuti_staf.sql" | tail -3; exit 1; }
 docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/003_saldo_bioku.sql" >/dev/null 2>&1 \
   || { echo "003 gagal"; exit 1; }
+docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/004_riwayat_bioku.sql" >/dev/null 2>&1 \
+  || { echo "004 gagal"; exit 1; }
 docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
 insert into cuti_staf.staf(no_karyawan,nik,nama,perusahaan,departemen,jabatan,tgl_join,status) values
  ('S001','N001','Ani Staf','BJA','Human Resource','Staff HR','2020-01-06','Aktif'),
@@ -52,6 +54,9 @@ insert into cuti_staf.staf(no_karyawan,nik,nama,perusahaan,departemen,jabatan,tg
 insert into cuti_staf.saldo_bioku(no_karyawan,hak,terpakai,sisa,awal_berlaku,hangus_berikutnya) values
  ('S001',24,13,11,'2025-01-16','2027-01-16'),('S003',12,0,12,'2025-05-05','2027-05-05');
 insert into cuti_staf.pengguna values ('pemilik@uji.local');
+insert into cuti_staf.riwayat_bioku(id,no_karyawan,tgl_pengajuan,kode_tipe,nama_tipe,mulai,sampai,jumlah_hari,keterangan,delegasi,status) values
+ (101,'S001','2026-05-12','CT','Cuti Tahunan','2026-06-05','2026-06-06',2,'Urusan keluarga','Budi','riwayat'),
+ (102,'S002','2025-11-01','CP','Cuti Panjang',null,null,0,null,null,'draft');
 SQL
 
 docker run -d --name e2e-rest --network $NET \

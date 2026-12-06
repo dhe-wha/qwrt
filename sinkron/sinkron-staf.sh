@@ -41,12 +41,22 @@ Q_SALDO="select k.no_karyawan,
            from karyawan k
            left join lateral saldo_cuti_berlaku(k.no_karyawan, 'CT') b on true
           where k.level_karyawan = 'Staf'"
+# Riwayat pengajuan cuti staf di Bioku, hanya untuk dilihat di web. Tanpa no_telp.
+Q_RIWAYAT="select p.id, p.no_karyawan, p.tgl_pengajuan, p.type_cuti as kode_tipe,
+                  coalesce(t.nama, p.type_cuti) as nama_tipe, p.mulai, p.sampai, p.jumlah_hari,
+                  p.keterangan, p.delegasi, p.status, now() as disinkron_pada
+             from pengajuan_cuti p
+             join karyawan k on k.no_karyawan = p.no_karyawan
+             left join tipe_absensi t on t.kode = p.type_cuti
+            where k.level_karyawan = 'Staf'"
 
 STAF_JSON="$(psql_bioku "select coalesce(json_agg(t order by t.nama), '[]') from ($Q_STAF) t")"
 SALDO_JSON="$(psql_bioku "select coalesce(json_agg(t), '[]') from ($Q_SALDO) t")"
 N_STAF="$(psql_bioku "select count(*) from ($Q_STAF) t")"
 N_SALDO="$(psql_bioku "select count(*) from ($Q_SALDO) t")"
-echo "staf: $N_STAF baris, saldo: $N_SALDO baris"
+RIWAYAT_JSON="$(psql_bioku "select coalesce(json_agg(t), '[]') from ($Q_RIWAYAT) t")"
+N_RIWAYAT="$(psql_bioku "select count(*) from ($Q_RIWAYAT) t")"
+echo "staf: $N_STAF baris, saldo: $N_SALDO baris, riwayat: $N_RIWAYAT baris"
 
 if [ "$KERING" -eq 1 ]; then
   echo "contoh:"
@@ -100,13 +110,15 @@ hitung_cloud() {  # hitung_cloud <tabel> → jumlah baris di cloud
 # staf dulu: saldo_bioku punya kunci asing ke staf
 [ "$N_STAF" -gt 0 ] && kirim staf "$STAF_JSON"
 [ "$N_SALDO" -gt 0 ] && kirim saldo_bioku "$SALDO_JSON"
+[ "$N_RIWAYAT" -gt 0 ] && kirim riwayat_bioku "$RIWAYAT_JSON"
 
 C_STAF="$(hitung_cloud staf)"
 C_SALDO="$(hitung_cloud saldo_bioku)"
+C_RIWAYAT="$(hitung_cloud riwayat_bioku)"
 
 # Cloud boleh punya lebih (staf yang sudah dihapus dari Bioku tetap disimpan), tidak boleh kurang.
-if [ -z "$C_STAF" ] || [ "$C_STAF" -lt "$N_STAF" ] || [ -z "$C_SALDO" ] || [ "$C_SALDO" -lt "$N_SALDO" ]; then
-  echo "GAGAL: lokal staf $N_STAF / saldo $N_SALDO, cloud staf ${C_STAF:-?} / saldo ${C_SALDO:-?}" >&2
+if [ -z "$C_STAF" ] || [ "$C_STAF" -lt "$N_STAF" ] || [ -z "$C_SALDO" ] || [ "$C_SALDO" -lt "$N_SALDO" ] \n   || [ -z "$C_RIWAYAT" ] || [ "$C_RIWAYAT" -lt "$N_RIWAYAT" ]; then
+  echo "GAGAL: lokal staf $N_STAF / saldo $N_SALDO / riwayat $N_RIWAYAT, cloud staf ${C_STAF:-?} / saldo ${C_SALDO:-?} / riwayat ${C_RIWAYAT:-?}" >&2
   exit 1
 fi
-echo "OK: staf $N_STAF, saldo $N_SALDO (cloud: staf $C_STAF, saldo $C_SALDO)"
+echo "OK: staf $N_STAF, saldo $N_SALDO, riwayat $N_RIWAYAT (cloud: staf $C_STAF, saldo $C_SALDO, riwayat $C_RIWAYAT)"
