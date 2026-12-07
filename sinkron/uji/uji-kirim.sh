@@ -27,6 +27,8 @@ docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/clou
 docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/003_saldo_bioku.sql" >/dev/null 2>&1
 docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/004_riwayat_bioku.sql" >/dev/null 2>&1
 docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/005_form_kartu_setting.sql" >/dev/null 2>&1
+docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/006_nama_kartu.sql" >/dev/null 2>&1
+docker exec cloud-tiruan psql -q -U postgres -c "insert into cuti_staf.pengguna(email) values ('pemilik@uji.local')" >/dev/null
 docker exec cloud-tiruan psql -q -U supabase_admin -d postgres -c "alter role authenticator with login password 'uji'" >/dev/null
 
 docker run -d --name rest-tiruan --network $NET -p 127.0.0.1:3999:3000 \
@@ -68,6 +70,11 @@ K1="$(printf 'KTP:3201000000000001' | md5sum | cut -c1-32)"
 # saldo cloud dari periode yang tersalin (aturan Bioku): cuti nomor lama 2019-06-03 diambil sebelum periode
 # 2019 matang → pinjam 2; periode 2019 hangus; cuti 2026-06-05: periode 2026 melunasi pinjaman 2 dulu, lalu dipotong 2 → 12-2-2 = 8
 [ "$(q "select saldo from cuti_staf.saldo_pada('S001', date '2026-12-01', null, 'CT')")" = 8 ] || lapor "GAGAL: saldo_pada S001 $(q "select saldo from cuti_staf.saldo_pada('S001', date '2026-12-01', null, 'CT')")"
+
+# nama "Dibuat": hanya pengguna terdaftar di cloud yang terisi; pengguna Bioku lain tidak ikut terkirim
+[ "$(q "select nama||'|'||jabatan from cuti_staf.pengguna where email='pemilik@uji.local'")" = "Pemilik Uji|HR-GA Officer" ] || lapor "GAGAL: nama pengguna dari app_user"
+[ "$(q "select count(*) from cuti_staf.pengguna")" = 1 ] || lapor "GAGAL: sinkron menambah pengguna"
+[ "$(q "select jabatan from cuti_staf.penandatangan where level='HR-GA'")" = "Staff HR" ] || lapor "GAGAL: jabatan penandatangan"
 
 # data web tidak boleh tersentuh sinkron
 q "insert into cuti_staf.pengajuan_cuti(no_karyawan, type_cuti, mulai, sampai, jumlah_hari, tanggal_cuti) values ('S001','CT','2026-12-21','2026-12-21',1,'[\"2026-12-21\"]')" >/dev/null

@@ -56,3 +56,9 @@ language sql stable as $$
   ) v(no, hak, terpakai, sisa, periode, awal, hangus)
   where v.no = p_no_karyawan and p_tipe = 'CT'
 $$;
+
+-- Pengguna aplikasi Bioku (untuk nama "Dibuat" di kartu); hanya email yang terdaftar di cloud yang boleh terkirim.
+create table role (role_id text primary key, nama_role text);
+create table app_user (id int primary key, email text, nama text, role_id text);
+insert into role values ('hrga','HR-GA Officer'),('admin','Admin');
+insert into app_user values (1,'Pemilik@Uji.Local','Pemilik Uji','hrga'),(2,'orang.lain@uji.local','Orang Lain','admin');

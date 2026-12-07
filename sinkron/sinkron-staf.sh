@@ -73,7 +73,7 @@ Q_RIWAYAT="select p.id, semua.kunci, p.no_karyawan, p.tgl_pengajuan, p.type_cuti
 Q_TIPE="select kode, nama, jatah_hari, berlaku_untuk, khusus_jk, aktif from tipe_absensi
          where kode in ('CT','CL','CP','CK') or jatah_hari is not null or khusus_jk is not null"
 Q_PT="select kode, nama from perusahaan"
-Q_TTD="select distinct on (a.perusahaan, a.level_approver) a.perusahaan, a.level_approver as level, k.nama
+Q_TTD="select distinct on (a.perusahaan, a.level_approver) a.perusahaan, a.level_approver as level, k.nama, k.jabatan
          from approver a join karyawan k on k.no_karyawan = a.no_karyawan
         where a.aktif and a.level_approver in ('HR-GA', 'Direktur')
         order by a.perusahaan, a.level_approver, k.nama"
@@ -117,10 +117,20 @@ case "$CLOUD_SERVICE_KEY" in
 esac
 
 agg() { echo "coalesce((select json_agg(t) from ($1) t), '[]'::json)"; }
+
+# Nama "Dibuat" di kartu = pengguna web yang login: nama & peran dari app_user Bioku, dicocokkan lewat
+# email. Hanya email yang SUDAH terdaftar di cloud (cuti_staf.pengguna) yang dicari dan dikirim.
+EMAILS="$(curl -sS -f "$REST/pengguna?select=email" "${OTENTIK[@]}" -H "Accept-Profile: cuti_staf" \
+          | grep -o '"email":"[^"]*"' | sed 's/^"email":"//; s/"$//' | tr 'A-Z' 'a-z' || true)"
+# hanya bentuk email yang wajar yang masuk ke SQL (tidak ada tanda kutip yang bisa lolos)
+DAFTAR_EMAIL="$(printf '%s\n' "$EMAILS" | grep -E '^[a-z0-9._%+-]+@[a-z0-9.-]+$' | sed "s/.*/'&'/" | paste -sd, - || true)"
+Q_PENGGUNA="select lower(u.email) as email, u.nama, coalesce(r.nama_role, u.role_id) as jabatan
+              from app_user u left join role r on r.role_id = u.role_id
+             where lower(u.email) in (${DAFTAR_EMAIL:-''})"
 PAKET="$(psql_bioku "$W_KUNCI select json_build_object('p', json_build_object(
   'staf', $(agg "$Q_STAF"), 'saldo', $(agg "$Q_SALDO"), 'periode', $(agg "$Q_PERIODE"),
   'riwayat', $(agg "$Q_RIWAYAT"), 'tipe_cuti', $(agg "$Q_TIPE"), 'perusahaan', $(agg "$Q_PT"),
-  'penandatangan', $(agg "$Q_TTD")))")"
+  'penandatangan', $(agg "$Q_TTD"), 'pengguna', $(agg "$Q_PENGGUNA")))")"
 
 HASIL="$(curl -sS --fail-with-body -X POST "$REST/rpc/terima_sinkron" \
   "${OTENTIK[@]}" \

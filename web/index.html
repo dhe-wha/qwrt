@@ -725,7 +725,7 @@ async function keluar() { if (sb) await sb.auth.signOut(); location.reload(); }
 // =================== data ===================
 const K = window.KartuCuti;
 const DATA = { staf: [], stafMap: new Map(), saldo: new Map(), cuti: [], riwayat: [], periodeBioku: [], periodeWeb: [],
-  tipe: [], tipeMap: new Map(), pt: new Map(), ttd: new Map(), atur: {} };
+  tipe: [], tipeMap: new Map(), pt: new Map(), ttd: new Map(), ttdJabatan: new Map(), atur: {}, saya: null };
 
 async function muatData() {
   // semua lewat halaman + urutan tetap: satu permintaan bisa terpotong diam-diam di 1000 baris
@@ -755,6 +755,10 @@ async function muatData() {
   DATA.tipe = rt; DATA.tipeMap = new Map(rt.map(t => [t.kode, t]));
   DATA.pt = new Map(rpt.map(p => [p.kode, p.nama]));
   DATA.ttd = new Map(rtt.map(t => [t.perusahaan + '|' + t.level, t.nama]));
+  DATA.ttdJabatan = new Map(rtt.map(t => [t.perusahaan + '|' + t.level, t.jabatan || '']));
+  // nama & peran pengguna yang login menurut Bioku (baris sendiri saja; boleh gagal sebelum migrasi 006)
+  const { data: sy } = await sb.from('pengguna').select('*').limit(1);
+  DATA.saya = (sy && sy[0]) || null;
   DATA.atur = Object.fromEntries(ra.map(r => [r.kunci, r.nilai || '']));
   const akhir = DATA.staf.reduce((a, s) => (s.disinkron_pada > a ? s.disinkron_pada : a), '');
   $('#nStaf').textContent = `${DATA.staf.filter(s => s.status === 'Aktif').length} staf aktif`;
@@ -792,8 +796,16 @@ function kartuData(no) {
     lama: s.nik_kartu ? { nik: s.nik_kartu, masuk: s.masuk_kartu } : null,
     utuh: s.utuh !== false, no: s.no_karyawan,
     ptNama: pt ? 'PT ' + pt : s.perusahaan, bagian: s.bagian_nama || s.departemen || '',
-    dibuat: { nama: DATA.atur.kartu_dibuat_nama || '', jabatan: DATA.atur.kartu_dibuat_jabatan || '' },
-    diperiksa: { nama: DATA.atur.kartu_diperiksa_nama || '', jabatan: DATA.atur.kartu_diperiksa_jabatan || '' },
+    ...kakiKartu(s.perusahaan),
+  };
+}
+/* Kaki kartu, seperti Bioku: "Dibuat" = pengguna yang login (nama & peran dari app_user Bioku),
+   "Diperiksa" = approver HR-GA PT staf (nama & jabatan dari Bioku). Isian di Setting menimpa bila diisi. */
+function kakiKartu(pt) {
+  const a = DATA.atur, kunciTtd = pt + '|HR-GA';
+  return {
+    dibuat: { nama: a.kartu_dibuat_nama || DATA.saya?.nama || '', jabatan: a.kartu_dibuat_jabatan || DATA.saya?.jabatan || '' },
+    diperiksa: { nama: a.kartu_diperiksa_nama || DATA.ttd.get(kunciTtd) || '', jabatan: a.kartu_diperiksa_jabatan || DATA.ttdJabatan.get(kunciTtd) || '' },
   };
 }
 // Pengajuan lain NOMOR yang sama (bukan seluruh kunci), belum batal — untuk "Pengajuan Cuti Sebelumnya".
@@ -1300,6 +1312,8 @@ function halSetting(pg) {
   ].sort((a, b) => (a.awal || '').localeCompare(b.awal || '') || a.tipe_cuti.localeCompare(b.tipe_cuti)) : [];
   const tipeSaldo = DATA.tipe.filter(t => K.pakaiSaldo(t.kode));
   const a = DATA.atur;
+  // nilai bawaan dari Bioku (tanpa penimpa) untuk placeholder
+  const kb = (() => { const sv = DATA.atur; DATA.atur = {}; const r = kakiKartu((s || DATA.staf[0] || {}).perusahaan); DATA.atur = sv; return r; })();
   pg.innerHTML = `<div class="g">
     <div class="c wide"><div class="hrow"><div><h3>Saldo Cuti</h3>
       <div class="dsub">Periode dari Bioku hanya bisa dilihat (diubah di Bioku, lalu sinkron). Periode web bisa ditambah dan dihapus di sini; tidak ditimpa sinkron dan ikut dihitung di saldo.</div></div></div>
@@ -1327,12 +1341,12 @@ function halSetting(pg) {
         <div class="full"><div class="pesan bad" id="pwPesan"></div><button class="pbtn" type="submit">${ic('plus')}Tambah periode</button></div>
       </form>` : '<div class="kosong">Pilih staf untuk melihat dan mengatur periode cutinya.</div>'}
     </div>
-    <div class="c wide"><div class="hrow"><div><h3>Kaki Kartu Cuti</h3><div class="dsub">Nama dan jabatan yang tercetak di bawah "Dibuat," dan "Diperiksa," pada kartu cuti.</div></div></div>
+    <div class="c wide"><div class="hrow"><div><h3>Kaki Kartu Cuti</h3><div class="dsub">Bawaannya diambil dari Bioku: "Dibuat" = pengguna yang login (app_user), "Diperiksa" = approver HR-GA PT staf. Isi kolom di bawah hanya untuk menimpa; kosongkan untuk memakai data Bioku.</div></div></div>
       <form id="atForm" class="frm" autocomplete="off" style="margin-top:6px">
-        <div class="fld2"><label for="atDN">Dibuat — nama</label><input id="atDN" value="${esc(a.kartu_dibuat_nama || '')}"></div>
-        <div class="fld2"><label for="atDJ">Dibuat — jabatan</label><input id="atDJ" value="${esc(a.kartu_dibuat_jabatan || '')}"></div>
-        <div class="fld2"><label for="atPN">Diperiksa — nama</label><input id="atPN" value="${esc(a.kartu_diperiksa_nama || '')}"></div>
-        <div class="fld2"><label for="atPJ">Diperiksa — jabatan</label><input id="atPJ" value="${esc(a.kartu_diperiksa_jabatan || '')}"></div>
+        <div class="fld2"><label for="atDN">Dibuat — nama</label><input id="atDN" value="${esc(a.kartu_dibuat_nama || '')}" placeholder="${esc(kb.dibuat.nama || '(belum ada di Bioku)')}"></div>
+        <div class="fld2"><label for="atDJ">Dibuat — jabatan</label><input id="atDJ" value="${esc(a.kartu_dibuat_jabatan || '')}" placeholder="${esc(kb.dibuat.jabatan || '(belum ada di Bioku)')}"></div>
+        <div class="fld2"><label for="atPN">Diperiksa — nama</label><input id="atPN" value="${esc(a.kartu_diperiksa_nama || '')}" placeholder="${esc(kb.diperiksa.nama || '(belum ada di Bioku)')}"></div>
+        <div class="fld2"><label for="atPJ">Diperiksa — jabatan</label><input id="atPJ" value="${esc(a.kartu_diperiksa_jabatan || '')}" placeholder="${esc(kb.diperiksa.jabatan || '(belum ada di Bioku)')}"></div>
         <div class="full"><button class="pbtn" type="submit">${ic('check')}Simpan</button></div>
       </form></div>
   </div>`;

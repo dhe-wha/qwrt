@@ -46,6 +46,8 @@ docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/003_
 docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/004_riwayat_bioku.sql" >/dev/null 2>&1 \
   || { echo "004 gagal"; exit 1; }
 docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/005_form_kartu_setting.sql" >/dev/null 2>&1   || { echo "005 gagal"; exit 1; }
+docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/006_nama_kartu.sql" >/dev/null 2>&1 || { echo "006 gagal"; exit 1; }
+docker exec e2e-db psql -q -U postgres -c "insert into cuti_staf.pengguna(email) values ('pemilik@uji.local')" >/dev/null
 # data uji lewat terima_sinkron (jalur yang sama dengan sinkron sungguhan)
 docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
 select cuti_staf.terima_sinkron('{
@@ -63,7 +65,8 @@ select cuti_staf.terima_sinkron('{
           {"no_karyawan":"S004","nik":"N004","nama":"Dewi <b>Uji</b>","perusahaan":"BJA","status":"Aktif","kunci":"KD","jk":"Perempuan","utuh":true}],
   "saldo":[{"no_karyawan":"S001","hak":24,"terpakai":5,"sisa":19}],
   "perusahaan":[{"kode":"BJA","nama":"Biomasa Jaya Abadi"}],
-  "penandatangan":[{"perusahaan":"BJA","level":"HR-GA","nama":"askep uji"},{"perusahaan":"BJA","level":"Direktur","nama":"DIREKTUR UJI"}],
+  "penandatangan":[{"perusahaan":"BJA","level":"HR-GA","nama":"Askep Uji","jabatan":"Askep HRGA"},{"perusahaan":"BJA","level":"Direktur","nama":"DIREKTUR UJI","jabatan":"Direktur"}],
+  "pengguna":[{"email":"pemilik@uji.local","nama":"Pemilik Uji","jabatan":"HR-GA Officer"}],
   "periode":[{"id":1,"kunci":"KA","no_karyawan":"S001","tipe_cuti":"CT","periode":1,"jumlah":12,"awal":"2024-01-16","akhir":"2025-01-15","tgl_hangus":"2027-01-15"},
              {"id":2,"kunci":"KA","no_karyawan":"S001","tipe_cuti":"CT","periode":2,"jumlah":12,"awal":"2025-01-16","akhir":"2026-01-15","tgl_hangus":"2028-01-15"},
              {"id":3,"kunci":"KA","no_karyawan":"S001","tipe_cuti":"CP","periode":2026,"jumlah":4,"awal":"2026-01-01","akhir":"2026-01-01"}],
@@ -73,9 +76,7 @@ select cuti_staf.terima_sinkron('{
              {"id":102,"kunci":"KA","no_karyawan":"S001","tgl_pengajuan":"2026-01-20","kode_tipe":"CT","nama_tipe":"CT - CUTI TAHUNAN",
               "mulai":"2026-02-02","sampai":"2026-02-04","jumlah_hari":3,"status":"dicetak","saldo_awal":22,"sisa_saldo":19}]
 }'::jsonb);
-insert into cuti_staf.pengguna values ('pemilik@uji.local');
-update cuti_staf.pengaturan set nilai = case kunci when 'kartu_dibuat_nama' then 'Pembuat Uji' when 'kartu_dibuat_jabatan' then 'Admin HR'
-  when 'kartu_diperiksa_nama' then 'Pemeriksa Uji' when 'kartu_diperiksa_jabatan' then 'Askep HRGA' end where true;
+
 SQL
 
 docker run -d --name e2e-rest --network $NET \
