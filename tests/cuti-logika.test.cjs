@@ -99,3 +99,25 @@ test('penimpaDari: hanya yang berbeda dari Bioku disimpan; sama/kosong = ikut Bi
   assert.equal(p.kosong, false);
   assert.equal(L.penimpaDari(STAF_B[0], { status: 'Aktif', jabatan: 'Staff', departemen: 'HR', atasan_1_nama: 'Budi', atasan_2_nama: '', tgl_join: '2020-01-06' }).kosong, true);
 });
+
+// ---------- Monitoring Dokumen ----------
+test('statusDokumen: Dibuat sampai tanggal kirim/ajukan terisi; kata mengikuti jenis', () => {
+  assert.equal(L.statusDokumen({ jenis: 'F-TPCT', tgl_kirim: null }), 'Dibuat');
+  assert.equal(L.statusDokumen({ jenis: 'F-TPCT', tgl_kirim: '2026-01-05' }), 'Dikirim');
+  assert.equal(L.statusDokumen({ jenis: 'F-KCPK', tgl_kirim: '2026-01-05' }), 'Diajukan');
+  assert.equal(L.statusDokumen({ jenis: 'F-TSRS', tgl_kirim: '2026-01-05' }), 'Diajukan');
+});
+test('saringDokumen: per jenis, tahun (tanggal surat / dibuat), status, cari nama/nomor surat', () => {
+  const staf = new Map([['S1', { nama: 'Ani', nik: '11' }], ['S2', { nama: 'Budi', nik: '22' }]]);
+  const d = [
+    { id: 1, jenis: 'F-TPCT', no_karyawan: 'S1', nomor_surat: '001/F-TPCT', tanggal_surat: '2026-01-02', tgl_kirim: '2026-01-05' },
+    { id: 2, jenis: 'F-TPCT', no_karyawan: 'S2', nomor_surat: null, tanggal_surat: null, tgl_dibuat: '2025-12-30', tgl_kirim: null },
+    { id: 3, jenis: 'F-TSRS', no_karyawan: 'S1', nomor_surat: '002/F-TSRS', tanggal_surat: '2026-01-08' },
+  ];
+  const ids = o => L.saringDokumen(d, o, staf).map(x => x.id);
+  assert.deepEqual(ids({ jenis: 'F-TPCT' }), [1, 2]);
+  assert.deepEqual(ids({ jenis: 'F-TPCT', tahun: '2025' }), [2]);
+  assert.deepEqual(ids({ jenis: 'F-TPCT', status: 'Dibuat' }), [2]);
+  assert.deepEqual(ids({ jenis: 'F-TPCT', cari: 'budi' }), [2]);
+  assert.deepEqual(ids({ jenis: 'F-TSRS', cari: '002/F' }), [3]);
+});

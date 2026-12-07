@@ -24,7 +24,7 @@ tanpa mengubah apa pun.
 Lalu jalankan `cloud/003_saldo_bioku.sql` dengan cara yang sama. Hasil yang diharapkan:
 satu baris `003 OK | true | true`.
 
-Lalu jalankan `cloud/004_riwayat_bioku.sql` (hasil `004 OK | true`), `cloud/005_form_kartu_setting.sql` (hasil `005 OK`), dan `cloud/006_nama_kartu.sql` (hasil `006 OK | true`), dan `cloud/007_staf_web.sql` (hasil `007 OK | true`), berurutan.
+Lalu jalankan `cloud/004_riwayat_bioku.sql` (hasil `004 OK | true`), `cloud/005_form_kartu_setting.sql` (hasil `005 OK`), dan `cloud/006_nama_kartu.sql` (hasil `006 OK | true`), `cloud/007_staf_web.sql` (hasil `007 OK | true`), dan `cloud/008_dokumen_staf.sql` (hasil `008 OK | true`), berurutan.
 
 Terakhir jalankan `cloud/002_uji_skema.sql`. Hasil yang diharapkan: satu baris
 `UJI LULUS | 0 | 0`. Uji ini tidak meninggalkan data apa pun.
@@ -88,6 +88,19 @@ Kolom yang disalin: no karyawan, NIK, nama, PT, departemen, jabatan, tanggal mas
 status, saldo cuti tahunan menurut Bioku, dan riwayat pengajuan cuti staf di Bioku (tanpa no telp).
 Riwayat Bioku tampil di Daftar Pengajuan dengan sumber "Bioku" dan tidak bisa diubah dari web. Kolom berikut **tidak** disalin: No KTP, telp, alamat,
 rekening, dan BPJS.
+
+## Monitoring Dokumen (Transport Cuti, Kompensasi Cuti Panjang, Sewa Rumah)
+
+Data lama dari Bioku (nomor surat F-TPCT, F-KCPK, F-TSRS milik staf) diimpor SEKALI:
+```bash
+bash /mnt/d/claude/caveman/qwrt/sinkron/impor-dokumen.sh --kering
+```
+```bash
+bash /mnt/d/claude/caveman/qwrt/sinkron/impor-dokumen.sh
+```
+Jalankan sesudah sinkron-staf.sh (staf harus sudah ada di cloud). Aman diulang: tidak dobel dan tidak menimpa
+perubahan di web. Dokumen berikutnya dicatat di menu Monitoring Dokumen. Status mengikuti tanggal: Dibuat,
+lalu Dikirim (Transport Cuti) / Diajukan (Kompensasi Cuti Panjang, Sewa Rumah) begitu tanggalnya diisi.
 
 ## Aturan saldo
 

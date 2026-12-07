@@ -646,9 +646,9 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <!-- Naikkan ?v= di tiga baris ini setiap kali cuti-logika.js / kartu-cuti.js / config.js berubah: tanpa itu peramban
      (dan cache GitHub Pages ~10 menit) bisa memakai skrip lama bersama index.html baru. -->
-<script src="config.js?v=20261207b"></script>
-<script src="cuti-logika.js?v=20261207b"></script>
-<script src="kartu-cuti.js?v=20261207b"></script>
+<script src="config.js?v=20261208a"></script>
+<script src="cuti-logika.js?v=20261208a"></script>
+<script src="kartu-cuti.js?v=20261208a"></script>
 <script>
 'use strict';
 // =================== ikon (garis 24x24, dari tema) ===================
@@ -727,7 +727,7 @@ async function keluar() { if (sb) await sb.auth.signOut(); location.reload(); }
 
 // =================== data ===================
 const K = window.KartuCuti;
-const DATA = { staf: [], stafBioku: [], stafMap: new Map(), saldo: new Map(), cuti: [], riwayat: [], periodeBioku: [], periodeWeb: [],
+const DATA = { dokumen: [], staf: [], stafBioku: [], stafMap: new Map(), saldo: new Map(), cuti: [], riwayat: [], periodeBioku: [], periodeWeb: [],
   tipe: [], tipeMap: new Map(), pt: new Map(), ttd: new Map(), ttdJabatan: new Map(), atur: {}, saya: null };
 
 async function muatData() {
@@ -754,6 +754,9 @@ async function muatData() {
   const [rs, rv, rc, rr, rpb, rpw, rt, rpt, rtt, ra] = h.map(x => x.data);
   // penimpa data staf dari web (boleh gagal sebelum migrasi 007): status, jabatan, dst. yang diubah di web
   const { data: sw } = await sb.from('staf_web').select('*');
+  // Monitoring Dokumen (boleh gagal sebelum migrasi 008)
+  const dk = await L.ambilSemua((a, b) => sb.from('dokumen_staf').select('*').order('id').range(a, b));
+  DATA.dokumen = dk.error ? [] : dk.data;
   DATA.stafBioku = rs;
   DATA.staf = L.terapkanStafWeb(rs, sw || []); DATA.stafMap = new Map(DATA.staf.map(s => [s.no_karyawan, s]));
   DATA.saldo = new Map(rv.map(r => [r.no_karyawan, r]));
@@ -843,6 +846,7 @@ const MENU = [
   { k: 'pengajuan', l: 'Pengajuan Cuti', i: 'plus' },
   { k: 'daftar', l: 'Daftar Pengajuan', i: 'file' },
   { k: 'staf', l: 'Data Staf', i: 'users' },
+  { k: 'dokumen', l: 'Monitoring Dokumen', i: 'calendar' },
   { k: 'setting', l: 'Setting', i: 'gear' },
 ];
 let active = localStorage.getItem('cs.active');
@@ -964,6 +968,7 @@ const UI = {  // keadaan isian yang bertahan saat data dimuat ulang
   daftar: { cari: '', tahun: String(new Date().getFullYear()), status: 'aktif', sumber: '' },
   staf: { cari: '', status: 'Aktif', edit: null },
   setting: { no: '' },
+  dokumen: { jenis: 'F-TPCT', cari: '', tahun: '', status: '', edit: null },
 };
 function formBaru() { UI.form = formKosong(); }
 
@@ -976,7 +981,7 @@ function render(first) {
   const pg = document.createElement('div');
   pg.className = 'page' + (baru && !first ? ' in' : '');
   pagesEl.appendChild(pg);
-  ({ pengajuan: halPengajuan, daftar: halDaftar, staf: halStaf, setting: halSetting })[active](pg);
+  ({ pengajuan: halPengajuan, daftar: halDaftar, staf: halStaf, dokumen: halDokumen, setting: halSetting })[active](pg);
 }
 
 // ---------- Pengajuan Cuti ----------
@@ -1360,6 +1365,134 @@ function halStaf(pg) {
     const { error } = await q;
     if (error) { pg.querySelector('#ePesan').textContent = 'Gagal menyimpan: ' + error.message; pg.querySelector('#ePesan').classList.add('bad'); return; }
     toast2(kosong ? 'Tidak ada yang berbeda dari Bioku — data ikut Bioku.' : 'Perubahan data staf tersimpan.');
+    await muatData();
+  });
+}
+
+// ---------- Monitoring Dokumen ----------
+const dokKosong = jenis => ({ id: null, jenis, no_karyawan: '', nomor_surat: '', tanggal_surat: '', keterangan: '', tgl_dibuat: hariIni(),
+  tgl_kirim: '', transportasi: '', penginapan: '', spk_mulai: '', spk_sampai: '', sewa_dari: '', sewa_sampai: '' });
+function panelDokumen(d) {
+  const J = L.JENIS_DOK[d.jenis], sewa = d.jenis === 'F-TSRS';
+  const opsi = DATA.staf.slice().sort((a, b) => a.nama.localeCompare(b.nama)).filter(s => s.status === 'Aktif' || s.no_karyawan === d.no_karyawan);
+  const isian = (id, label, k, tipe = 'text', extra = '') =>
+    `<div class="fld2"><label for="${id}">${label}</label><input id="${id}" type="${tipe}" value="${esc(d[k] || '')}" ${extra}></div>`;
+  return `<div class="c wide" id="panelDok"><div class="hrow"><div><h3>${d.id ? 'Ubah' : 'Tambah'} ${esc(J.nama)}</h3>
+      <div class="dsub">Status mengikuti tanggal: Dibuat, lalu ${J.kirim} begitu tanggal ${J.kirim.toLowerCase()} diisi.</div></div></div>
+    <form id="dkForm" class="frm" autocomplete="off">
+      <div class="fld2 full"><label for="dkStaf">Staf</label><select id="dkStaf"><option value="">— pilih staf —</option>${opsi.map(s =>
+        `<option value="${esc(s.no_karyawan)}"${s.no_karyawan === d.no_karyawan ? ' selected' : ''}>${esc(s.nama)} · ${esc(s.no_karyawan)}${s.status !== 'Aktif' ? ' (tidak aktif)' : ''}</option>`).join('')}</select></div>
+      ${isian('dkNomor', 'Nomor surat', 'nomor_surat')}
+      ${isian('dkTglSurat', 'Tanggal surat', 'tanggal_surat', 'date')}
+      ${isian('dkDibuat', 'Tanggal dibuat', 'tgl_dibuat', 'date')}
+      ${isian('dkKirim', 'Tanggal ' + J.kirim.toLowerCase(), 'tgl_kirim', 'date')}
+      ${sewa ? isian('dkSpk1', 'SPK mulai', 'spk_mulai', 'date') + isian('dkSpk2', 'SPK sampai', 'spk_sampai', 'date')
+             + isian('dkSewa1', 'Sewa dari', 'sewa_dari', 'date') + isian('dkSewa2', 'Sewa sampai', 'sewa_sampai', 'date') : ''}
+      ${isian('dkTrans', 'Transportasi', 'transportasi', 'text', 'list="lTrans"')}
+      ${isian('dkInap', 'Penginapan', 'penginapan', 'text', 'list="lInap"')}
+      <datalist id="lTrans"><option value="Darat"><option value="Laut"><option value="Udara"></datalist>
+      <datalist id="lInap"><option value="Ya"><option value="Tidak"></datalist>
+      <div class="fld2 full"><label for="dkKet">Keterangan</label><input id="dkKet" value="${esc(d.keterangan || '')}"></div>
+      <div class="full"><div class="pesan bad" id="dkPesan"></div><div class="tombol3">
+        <button class="pbtn" type="submit">${ic('check')}Simpan</button>
+        <button class="pbtn sek" type="button" id="dkTutup">Tutup</button></div></div>
+    </form></div>`;
+}
+
+function halDokumen(pg) {
+  const u = UI.dokumen, J = L.JENIS_DOK[u.jenis], sewa = u.jenis === 'F-TSRS';
+  const semuaJenis = DATA.dokumen.filter(d => d.jenis === u.jenis);
+  const tahunAda = [...new Set([new Date().getFullYear(), ...semuaJenis.map(d => +String(d.tanggal_surat || d.tgl_dibuat || '').slice(0, 4)).filter(Boolean)])].sort((a, b) => b - a);
+  const nDibuat = semuaJenis.filter(d => L.statusDokumen(d) === 'Dibuat').length;
+  const chips = (id, pilihan, nilai) => `<div class="chips" id="${id}">${pilihan.map(([v, l]) =>
+    `<button data-v="${v}" class="${nilai === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  pg.innerHTML = `<div class="g">${u.edit ? panelDokumen(u.edit) : ''}<div class="c wide">
+    <div class="alat">
+      ${chips('dkJenis', Object.entries(L.JENIS_DOK).map(([k, v]) => [k, v.nama]), u.jenis)}
+      <button class="mbtn" id="dkTambah" type="button">${ic('plus')} Tambah</button>
+      <span class="dsub">${semuaJenis.length} dokumen · <b>${nDibuat}</b> masih Dibuat · <b>${semuaJenis.length - nDibuat}</b> ${J.kirim}</span>
+    </div>
+    <div class="alat">
+      <label class="csearch">${ic('search')}<input id="dkCari" placeholder="Cari nama, NIK, nomor surat, keterangan..." value="${esc(u.cari)}"></label>
+      <select id="dkTahun" aria-label="Tahun"><option value="">Semua tahun</option>${tahunAda.map(t => `<option${String(t) === u.tahun ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      ${chips('dkStatus', [['', 'Semua status'], ['Dibuat', 'Dibuat'], [J.kirim, J.kirim]], u.status)}
+    </div>
+    <div class="tblwrap" id="dkTabel"></div></div></div>`;
+
+  const isi = () => {
+    const rows = L.saringDokumen(DATA.dokumen, u, DATA.stafMap)
+      .sort((a, b) => String(b.tanggal_surat || b.tgl_dibuat || '').localeCompare(String(a.tanggal_surat || a.tgl_dibuat || '')));
+    pg.querySelector('#dkTabel').innerHTML = rows.length ? `<table class="t"><thead><tr>
+        <th>NOMOR SURAT</th><th>STAF</th><th>TGL SURAT</th><th>DIBUAT</th><th>${J.kirim.toUpperCase()}</th>
+        ${sewa ? '<th>SPK</th><th>SEWA</th>' : ''}<th>TRANSPORT</th><th>PENGINAPAN</th><th>STATUS</th><th>KETERANGAN</th><th></th></tr></thead><tbody>
+      ${rows.map(d => { const s = DATA.stafMap.get(d.no_karyawan) || {}; const st = L.statusDokumen(d); return `<tr data-id="${d.id}">
+        <td>${esc(d.nomor_surat || '-')}${d.bioku_id ? '<div class="dsub">dari Bioku</div>' : ''}</td>
+        <td><b>${esc(s.nama || d.no_karyawan)}</b><div class="dsub">${esc(d.no_karyawan)}</div></td>
+        <td>${L.formatTanggal(d.tanggal_surat)}</td><td>${L.formatTanggal(d.tgl_dibuat)}</td><td>${L.formatTanggal(d.tgl_kirim)}</td>
+        ${sewa ? `<td>${L.formatTanggal(d.spk_mulai)} – ${L.formatTanggal(d.spk_sampai)}</td><td>${L.formatTanggal(d.sewa_dari)} – ${L.formatTanggal(d.sewa_sampai)}</td>` : ''}
+        <td>${esc(d.transportasi || '-')}</td><td>${esc(d.penginapan || '-')}</td>
+        <td><span class="st ${st === 'Dibuat' ? 'warn' : 'ok'}">${st}</span></td>
+        <td class="wrap m">${esc(d.keterangan || '')}</td>
+        <td class="aksi"><button class="mbtn" data-edit>Edit</button> <button class="mbtn bad" data-hapus>Hapus</button></td></tr>`; }).join('')}
+      </tbody></table>` : `<div class="kosong">Belum ada ${esc(J.nama)} yang cocok dengan saringan.</div>`;
+  };
+  isi();
+
+  pg.querySelector('#dkJenis').addEventListener('click', e => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    u.jenis = b.dataset.v; u.status = ''; u.edit = null; render();
+  });
+  pg.querySelector('#dkTambah').addEventListener('click', () => { u.edit = dokKosong(u.jenis); render(); });
+  pg.querySelector('#dkCari').addEventListener('input', e => { u.cari = e.target.value; isi(); });
+  pg.querySelector('#dkTahun').addEventListener('change', e => { u.tahun = e.target.value; isi(); });
+  pg.querySelector('#dkStatus').addEventListener('click', e => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    u.status = b.dataset.v; pg.querySelectorAll('#dkStatus button').forEach(x => x.classList.toggle('on', x === b)); isi();
+  });
+  pg.querySelector('#dkTabel').addEventListener('click', async e => {
+    const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+    const id = Number(tr.dataset.id), td = tr.querySelector('td.aksi');
+    if (e.target.closest('[data-edit]')) {
+      const d = DATA.dokumen.find(x => x.id === id);
+      u.edit = { ...dokKosong(d.jenis), ...Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v ?? ''])) };
+      render(); pg.closest('.page')?.scrollTo({ top: 0, behavior: 'smooth' }); return;
+    }
+    if (e.target.closest('[data-hapus]')) {
+      td.dataset.asli = td.innerHTML;
+      td.innerHTML = '<button class="mbtn ya" data-ya>Ya, hapus</button> <button class="mbtn" data-tidak>Tidak</button>';
+    } else if (e.target.closest('[data-tidak]')) {
+      td.innerHTML = td.dataset.asli;
+    } else if (e.target.closest('[data-ya]')) {
+      const { error } = await sb.from('dokumen_staf').delete().eq('id', id);
+      if (error) { toast2('Gagal menghapus: ' + error.message); td.innerHTML = td.dataset.asli; return; }
+      toast2('Dokumen dihapus.');
+      await muatData();
+    }
+  });
+
+  const fm = pg.querySelector('#dkForm');
+  if (!fm) return;
+  pg.querySelector('#dkTutup').addEventListener('click', () => { u.edit = null; render(); });
+  fm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = id => { const el = pg.querySelector(id); return el ? el.value.trim() : ''; };
+    const d = u.edit;
+    const row = { jenis: d.jenis, no_karyawan: v('#dkStaf'), nomor_surat: v('#dkNomor') || null, tanggal_surat: v('#dkTglSurat') || null,
+      tgl_dibuat: v('#dkDibuat') || null, tgl_kirim: v('#dkKirim') || null, transportasi: v('#dkTrans') || null,
+      penginapan: v('#dkInap') || null, keterangan: v('#dkKet') || null };
+    if (d.jenis === 'F-TSRS') Object.assign(row, { spk_mulai: v('#dkSpk1') || null, spk_sampai: v('#dkSpk2') || null,
+      sewa_dari: v('#dkSewa1') || null, sewa_sampai: v('#dkSewa2') || null });
+    const salah = !row.no_karyawan ? 'Pilih staf.'
+      : (row.spk_mulai && row.spk_sampai && row.spk_sampai < row.spk_mulai) ? 'SPK sampai tidak boleh sebelum SPK mulai.'
+      : (row.sewa_dari && row.sewa_sampai && row.sewa_sampai < row.sewa_dari) ? 'Sewa sampai tidak boleh sebelum sewa dari.'
+      : (row.tgl_dibuat && row.tgl_kirim && row.tgl_kirim < row.tgl_dibuat) ? `Tanggal ${L.JENIS_DOK[d.jenis].kirim.toLowerCase()} tidak boleh sebelum tanggal dibuat.` : '';
+    if (salah) { pg.querySelector('#dkPesan').textContent = salah; return; }
+    const q = d.id ? sb.from('dokumen_staf').update({ ...row, diubah_pada: new Date().toISOString() }).eq('id', d.id)
+                   : sb.from('dokumen_staf').insert(row);
+    const { error } = await q;
+    if (error) { pg.querySelector('#dkPesan').textContent = 'Gagal menyimpan: ' + error.message; return; }
+    toast2(d.id ? 'Dokumen diperbarui.' : 'Dokumen ditambahkan.');
+    u.edit = null;
     await muatData();
   });
 }

@@ -62,3 +62,16 @@ create table role (role_id text primary key, nama_role text);
 create table app_user (id int primary key, email text, nama text, role_id text);
 insert into role values ('hrga','HR-GA Officer'),('admin','Admin');
 insert into app_user values (1,'Pemilik@Uji.Local','Pemilik Uji','hrga'),(2,'orang.lain@uji.local','Orang Lain','admin');
+
+-- Nomor surat dokumen staf (Monitoring Dokumen). View disederhanakan: no_karyawan dari isi.nik.
+create table nomor_surat (id bigint primary key, type_kode text, nomor_lengkap text, tanggal_surat date,
+  keterangan text, status text, isi jsonb);
+create view v_nomor_acting as
+  select s.*, k.no_karyawan, k.level_karyawan from nomor_surat s left join karyawan k on k.no_karyawan = s.isi->>'nik';
+insert into nomor_surat values
+ (501,'F-TPCT','001/F-TPCT/I/2026','2026-01-02','Transport cuti','terpakai','{"nik":"S001","tgl_dibuat":"2026-01-02","tgl_dikirim":"2026-01-05","transportasi":"Darat","penginapan":"Tidak"}'),
+ (502,'F-TSRS','002/F-TSRS/I/2026','2026-01-08','Sewa rumah','terpakai','{"nik":"S001","tgl_spk_mulai":"2026-01-01","tgl_spk_sampai":"2026-12-31","dari":"bukan-tanggal"}'),
+ (503,'F-KCPK','003/F-KCPK/I/2026','2026-03-11',null,'dipesan','{"nik":"S002","tgl_dibuat":"2026-03-11"}'),
+ (504,'F-TPCT','004/F-TPCT/I/2026','2026-01-03',null,'terpakai','{"nik":"N001"}'),     -- Non Staf: tidak ikut
+ (505,'F-TPCT','005/F-TPCT/I/2026','2026-01-04',null,'batal','{"nik":"S001"}'),         -- batal: tidak ikut
+ (506,'SK','006/SK/I/2026','2026-01-04',null,'terpakai','{"nik":"S001"}');              -- jenis lain: tidak ikut

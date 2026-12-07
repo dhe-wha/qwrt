@@ -121,5 +121,27 @@
     return { row, kosong };
   }
 
-  return { hitungHari, saringStaf, formatTanggal, ambilSemua, gabungPengajuan, saringDaftar, KOLOM_WEB, terapkanStafWeb, penimpaDari };
+
+  /* ---------- Monitoring Dokumen (dokumen_staf) ----------
+     Status tidak disimpan: Dibuat sampai tanggal kirim/ajukan terisi, lalu Dikirim (F-TPCT) / Diajukan. */
+  const JENIS_DOK = {
+    'F-TPCT': { nama: 'Transport Cuti', kirim: 'Dikirim' },
+    'F-KCPK': { nama: 'Kompensasi Cuti Panjang', kirim: 'Diajukan' },
+    'F-TSRS': { nama: 'Sewa Rumah', kirim: 'Diajukan' },
+  };
+  const statusDokumen = d => (d.tgl_kirim ? (JENIS_DOK[d.jenis]?.kirim || 'Dikirim') : 'Dibuat');
+  function saringDokumen(dok, { jenis = '', tahun = '', status = '', cari = '' } = {}, staf) {
+    const k = String(cari || '').trim().toLowerCase();
+    return (dok || []).filter(d => {
+      if (jenis && d.jenis !== jenis) return false;
+      if (tahun && !String(d.tanggal_surat || d.tgl_dibuat || '').startsWith(tahun)) return false;
+      if (status && statusDokumen(d) !== status) return false;
+      if (!k) return true;
+      const s = staf?.get(d.no_karyawan) || {};
+      return [s.nama, s.nik, d.no_karyawan, d.nomor_surat, d.keterangan].some(v => v != null && String(v).toLowerCase().includes(k));
+    });
+  }
+
+  return { hitungHari, saringStaf, formatTanggal, ambilSemua, gabungPengajuan, saringDaftar, KOLOM_WEB, terapkanStafWeb, penimpaDari,
+    JENIS_DOK, statusDokumen, saringDokumen };
 });

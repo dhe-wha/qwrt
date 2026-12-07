@@ -28,6 +28,8 @@ docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/clou
 docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/004_riwayat_bioku.sql" >/dev/null 2>&1
 docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/005_form_kartu_setting.sql" >/dev/null 2>&1
 docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/006_nama_kartu.sql" >/dev/null 2>&1
+docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/007_staf_web.sql" >/dev/null 2>&1
+docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/008_dokumen_staf.sql" >/dev/null 2>&1
 docker exec cloud-tiruan psql -q -U postgres -c "insert into cuti_staf.pengguna(email) values ('pemilik@uji.local')" >/dev/null
 docker exec cloud-tiruan psql -q -U supabase_admin -d postgres -c "alter role authenticator with login password 'uji'" >/dev/null
 
@@ -75,6 +77,13 @@ K1="$(printf 'KTP:3201000000000001' | md5sum | cut -c1-32)"
 [ "$(q "select nama||'|'||jabatan from cuti_staf.pengguna where email='pemilik@uji.local'")" = "Pemilik Uji|HR-GA Officer" ] || lapor "GAGAL: nama pengguna dari app_user"
 [ "$(q "select count(*) from cuti_staf.pengguna")" = 1 ] || lapor "GAGAL: sinkron menambah pengguna"
 [ "$(q "select jabatan from cuti_staf.penandatangan where level='HR-GA'")" = "Staff HR" ] || lapor "GAGAL: jabatan penandatangan"
+
+# impor dokumen staf: hanya F-TPCT/F-KCPK/F-TSRS milik staf, tidak batal; aman diulang
+out="$(BIOKU_DB=bioku-tiruan ENV_FILE="$tmp/env" bash "$root/sinkron/impor-dokumen.sh" 2>&1)" || lapor "GAGAL: impor dokumen exit≠0: $out"
+grep -q "OK: dokumen baru 3, total hasil impor di cloud 3" <<<"$out" || lapor "GAGAL: impor dokumen: $out"
+[ "$(q "select string_agg(bioku_id||':'||jenis||':'||coalesce(tgl_kirim::text,'-')||':'||coalesce(sewa_dari::text,'-'), ',' order by bioku_id) from cuti_staf.dokumen_staf")" = "501:F-TPCT:2026-01-05:-,502:F-TSRS:-:-,503:F-KCPK:-:-" ]   || lapor "GAGAL: isi dokumen cloud $(q "select string_agg(bioku_id::text, ',') from cuti_staf.dokumen_staf")"
+out="$(BIOKU_DB=bioku-tiruan ENV_FILE="$tmp/env" bash "$root/sinkron/impor-dokumen.sh" 2>&1)" || lapor "GAGAL: impor ulang exit≠0: $out"
+grep -q "OK: dokumen baru 0, total hasil impor di cloud 3" <<<"$out" || lapor "GAGAL: impor ulang tidak idempoten: $out"
 
 # data web tidak boleh tersentuh sinkron
 q "insert into cuti_staf.pengajuan_cuti(no_karyawan, type_cuti, mulai, sampai, jumlah_hari, tanggal_cuti) values ('S001','CT','2026-12-21','2026-12-21',1,'[\"2026-12-21\"]')" >/dev/null

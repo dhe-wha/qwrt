@@ -35,6 +35,7 @@ jalan "pembanding saldo Bioku" $M $root/cloud/005_form_kartu_setting.sql $root/t
 jalan "006 pengguna & penandatangan" $M $root/cloud/005_form_kartu_setting.sql $root/cloud/006_nama_kartu.sql $root/tests/sql/uji_006.sql || gagal=1
 jalan "terima_sinkron sesudah 006" $M $root/cloud/005_form_kartu_setting.sql $root/cloud/006_nama_kartu.sql $root/tests/sql/uji_terima_sinkron.sql || gagal=1
 jalan "007 staf_web" $M $root/cloud/005_form_kartu_setting.sql $root/cloud/006_nama_kartu.sql $root/cloud/007_staf_web.sql $root/tests/sql/uji_007.sql || gagal=1
+jalan "008 dokumen_staf" $M $root/cloud/005_form_kartu_setting.sql $root/cloud/006_nama_kartu.sql $root/cloud/007_staf_web.sql $root/cloud/008_dokumen_staf.sql $root/tests/sql/uji_008.sql || gagal=1
 jalan "migrasi web lama" $M $root/tests/sql/isi_web_lama.sql $root/cloud/005_form_kartu_setting.sql $root/tests/sql/cek_web_lama.sql || gagal=1
 # gerbang: harus ditolak
 db_baru
