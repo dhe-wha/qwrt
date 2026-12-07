@@ -47,6 +47,7 @@ docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/004_
   || { echo "004 gagal"; exit 1; }
 docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/005_form_kartu_setting.sql" >/dev/null 2>&1   || { echo "005 gagal"; exit 1; }
 docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/006_nama_kartu.sql" >/dev/null 2>&1 || { echo "006 gagal"; exit 1; }
+docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/007_staf_web.sql" >/dev/null 2>&1 || { echo "007 gagal"; exit 1; }
 docker exec e2e-db psql -q -U postgres -c "insert into cuti_staf.pengguna(email) values ('pemilik@uji.local')" >/dev/null
 # data uji lewat terima_sinkron (jalur yang sama dengan sinkron sungguhan)
 docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 >/dev/null <<'SQL'

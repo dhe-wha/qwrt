@@ -81,3 +81,21 @@ test('saringDaftar: cari nama dan sumber', () => {
   const r = L.gabungPengajuan(WEB, BIOKU, STAF, TIPEN);
   assert.deepEqual(L.saringDaftar(r, { tahun: '', status: '', cari: 'ani', sumber: 'bioku' }).map(x => x.id), [101]);
 });
+
+// ---------- penimpa data staf dari web (staf_web) ----------
+const STAF_B = [{ no_karyawan: 'S1', nama: 'Ani', status: 'Aktif', jabatan: 'Staff', departemen: 'HR', atasan_1_nama: 'Budi', atasan_2_nama: null, tgl_join: '2020-01-06' },
+                { no_karyawan: 'S2', nama: 'Beni', status: 'Aktif', jabatan: 'Admin', departemen: 'FIN', atasan_1_nama: null, atasan_2_nama: null, tgl_join: '2021-02-01' }];
+test('terapkanStafWeb: nilai web menimpa, kolom null ikut Bioku, asli dicatat', () => {
+  const r = L.terapkanStafWeb(STAF_B, [{ no_karyawan: 'S1', status: 'Non Aktif', jabatan: null, departemen: 'GA', atasan_1_nama: null, atasan_2_nama: null, tgl_join: null }]);
+  assert.deepEqual([r[0].status, r[0].jabatan, r[0].departemen], ['Non Aktif', 'Staff', 'GA']);
+  assert.deepEqual(r[0]._web, ['status', 'departemen']);
+  assert.deepEqual(r[0]._asli, { status: 'Aktif', departemen: 'HR' });
+  assert.deepEqual(r[1]._web, []);
+  assert.equal(STAF_B[0].status, 'Aktif', 'data Bioku tidak boleh berubah');
+});
+test('penimpaDari: hanya yang berbeda dari Bioku disimpan; sama/kosong = ikut Bioku', () => {
+  const p = L.penimpaDari(STAF_B[0], { status: 'Aktif', jabatan: ' Kepala ', departemen: '', atasan_1_nama: 'Budi', atasan_2_nama: 'Cici', tgl_join: '2020-01-06' });
+  assert.deepEqual(p.row, { no_karyawan: 'S1', status: null, jabatan: 'Kepala', departemen: null, atasan_1_nama: null, atasan_2_nama: 'Cici', tgl_join: null });
+  assert.equal(p.kosong, false);
+  assert.equal(L.penimpaDari(STAF_B[0], { status: 'Aktif', jabatan: 'Staff', departemen: 'HR', atasan_1_nama: 'Budi', atasan_2_nama: '', tgl_join: '2020-01-06' }).kosong, true);
+});

@@ -539,6 +539,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}
 .modal .kepala b{flex:1;font-size:14.5px}
 .aksi-m{display:flex;gap:8px}
 .modal iframe{flex:1;width:100%;border:0;background:#d9d9e0}
+.webtag{color:#fcd34d !important;font-weight:700}
 
 /* layar login / pesan penuh */
 .layar{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:20px}
@@ -643,9 +644,11 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}
 <!-- versi dikunci + SRI: rilis CDN yang berubah tidak akan dijalankan. Saat menaikkan versi, hitung ulang hash:
      curl -sL URL | openssl dgst -sha384 -binary | openssl base64 -A -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
-<script src="config.js"></script>
-<script src="cuti-logika.js"></script>
-<script src="kartu-cuti.js"></script>
+<!-- Naikkan ?v= di tiga baris ini setiap kali cuti-logika.js / kartu-cuti.js / config.js berubah: tanpa itu peramban
+     (dan cache GitHub Pages ~10 menit) bisa memakai skrip lama bersama index.html baru. -->
+<script src="config.js?v=20261207b"></script>
+<script src="cuti-logika.js?v=20261207b"></script>
+<script src="kartu-cuti.js?v=20261207b"></script>
 <script>
 'use strict';
 // =================== ikon (garis 24x24, dari tema) ===================
@@ -724,7 +727,7 @@ async function keluar() { if (sb) await sb.auth.signOut(); location.reload(); }
 
 // =================== data ===================
 const K = window.KartuCuti;
-const DATA = { staf: [], stafMap: new Map(), saldo: new Map(), cuti: [], riwayat: [], periodeBioku: [], periodeWeb: [],
+const DATA = { staf: [], stafBioku: [], stafMap: new Map(), saldo: new Map(), cuti: [], riwayat: [], periodeBioku: [], periodeWeb: [],
   tipe: [], tipeMap: new Map(), pt: new Map(), ttd: new Map(), ttdJabatan: new Map(), atur: {}, saya: null };
 
 async function muatData() {
@@ -749,7 +752,10 @@ async function muatData() {
   const err = h.find(x => x.error);
   if (err) { toast2('Gagal memuat data: ' + err.error.message); return; }
   const [rs, rv, rc, rr, rpb, rpw, rt, rpt, rtt, ra] = h.map(x => x.data);
-  DATA.staf = rs; DATA.stafMap = new Map(rs.map(s => [s.no_karyawan, s]));
+  // penimpa data staf dari web (boleh gagal sebelum migrasi 007): status, jabatan, dst. yang diubah di web
+  const { data: sw } = await sb.from('staf_web').select('*');
+  DATA.stafBioku = rs;
+  DATA.staf = L.terapkanStafWeb(rs, sw || []); DATA.stafMap = new Map(DATA.staf.map(s => [s.no_karyawan, s]));
   DATA.saldo = new Map(rv.map(r => [r.no_karyawan, r]));
   DATA.cuti = rc; DATA.riwayat = rr; DATA.periodeBioku = rpb; DATA.periodeWeb = rpw;
   DATA.tipe = rt; DATA.tipeMap = new Map(rt.map(t => [t.kode, t]));
@@ -956,7 +962,7 @@ const formKosong = () => ({ id: null, no: '', cari: '', tgl_pengajuan: hariIni()
 const UI = {  // keadaan isian yang bertahan saat data dimuat ulang
   form: formKosong(),
   daftar: { cari: '', tahun: String(new Date().getFullYear()), status: 'aktif', sumber: '' },
-  staf: { cari: '', status: 'Aktif' },
+  staf: { cari: '', status: 'Aktif', edit: null },
   setting: { no: '' },
 };
 function formBaru() { UI.form = formKosong(); }
@@ -1266,9 +1272,37 @@ function halDaftar(pg) {
 }
 
 // ---------- Data Staf ----------
+const LABEL_KOLOM = { status: 'Status', jabatan: 'Jabatan', departemen: 'Departemen', atasan_1_nama: 'Atasan 1',
+  atasan_2_nama: 'Atasan 2', tgl_join: 'Tanggal masuk' };
+function panelEditStaf(no) {
+  const s = DATA.stafMap.get(no), b = DATA.stafBioku.find(x => x.no_karyawan === no);
+  if (!s || !b) return '';
+  const tampil = (k, v) => k === 'tgl_join' ? L.formatTanggal(v) : (v || '-');
+  const asal = k => `<small class="m">Bioku: ${esc(tampil(k, b[k]))}${s._web.includes(k) ? ' · <b class="webtag">diubah di web</b>' : ''}</small>`;
+  const deps = [...new Set(DATA.stafBioku.map(x => x.departemen).filter(Boolean))].sort();
+  const nama = [...new Set(DATA.stafBioku.map(x => x.nama).filter(Boolean))].sort();
+  return `<div class="c wide" id="panelEdit"><div class="hrow"><div><h3>Ubah data staf — ${esc(s.nama)}</h3>
+      <div class="dsub">${esc(s.no_karyawan)}${s.nik ? ' · NIK ' + esc(s.nik) : ''}. Perubahan disimpan di web dan tidak ditimpa sinkron; nama, NIK, dan PT tetap mengikuti Bioku.</div></div></div>
+    <form id="eForm" class="frm" autocomplete="off">
+      <div class="fld2"><label for="eStatus">Status ${asal('status')}</label><select id="eStatus">${['Aktif', 'Non Aktif'].map(v =>
+        `<option${(s.status === v || (v === 'Non Aktif' && s.status !== 'Aktif')) ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
+      <div class="fld2"><label for="eTgl">Tanggal masuk ${asal('tgl_join')}</label><input id="eTgl" type="date" value="${esc(s.tgl_join || '')}"></div>
+      <div class="fld2"><label for="eJab">Jabatan ${asal('jabatan')}</label><input id="eJab" value="${esc(s.jabatan || '')}"></div>
+      <div class="fld2"><label for="eDep">Departemen ${asal('departemen')}</label><input id="eDep" list="lDep" value="${esc(s.departemen || '')}"></div>
+      <div class="fld2"><label for="eAt1">Atasan 1 ${asal('atasan_1_nama')}</label><input id="eAt1" list="lNama" value="${esc(s.atasan_1_nama || '')}"></div>
+      <div class="fld2"><label for="eAt2">Atasan 2 ${asal('atasan_2_nama')}</label><input id="eAt2" list="lNama" value="${esc(s.atasan_2_nama || '')}"></div>
+      <datalist id="lDep">${deps.map(d => `<option value="${esc(d)}">`).join('')}</datalist>
+      <datalist id="lNama">${nama.map(d => `<option value="${esc(d)}">`).join('')}</datalist>
+      <div class="full"><div class="pesan" id="ePesan"></div><div class="tombol3">
+        <button class="pbtn" type="submit">${ic('check')}Simpan</button>
+        <button class="pbtn sek" type="button" id="eKembali"${s._web.length ? '' : ' disabled'}>${ic('refresh')}Kembalikan semua ke Bioku</button>
+        <button class="pbtn sek" type="button" id="eTutup">Tutup</button></div></div>
+    </form></div>`;
+}
+
 function halStaf(pg) {
   const u = UI.staf;
-  pg.innerHTML = `<div class="g"><div class="c wide">
+  pg.innerHTML = `<div class="g">${u.edit ? panelEditStaf(u.edit) : ''}<div class="c wide">
     <div class="alat">
       <label class="csearch">${ic('search')}<input id="sCari" placeholder="Cari nama, no karyawan, NIK..." value="${esc(u.cari)}"></label>
       <div class="chips" id="sStatus">${[['Aktif', 'Aktif'], ['lain', 'Tidak aktif'], ['', 'Semua']].map(([v, l]) => `<button data-v="${v}" class="${u.status === v ? 'on' : ''}">${l}</button>`).join('')}</div>
@@ -1279,11 +1313,12 @@ function halStaf(pg) {
       !u.status || (u.status === 'Aktif' ? s.status === 'Aktif' : s.status !== 'Aktif'));
     pg.querySelector('#sTabel').innerHTML = rows.length ? `<table class="t"><thead><tr>
         <th>NO</th><th>NIK</th><th>NAMA</th><th>PT</th><th>DEPARTEMEN</th><th>JABATAN</th><th>STATUS</th><th class="r">SISA CT</th><th></th></tr></thead><tbody>
-      ${rows.map(s => { const sd = DATA.saldo.get(s.no_karyawan); return `<tr data-no="${esc(s.no_karyawan)}"><td>${esc(s.no_karyawan)}</td><td>${esc(s.nik || '-')}</td><td><b>${esc(s.nama)}</b></td>
+      ${rows.map(s => { const sd = DATA.saldo.get(s.no_karyawan); return `<tr data-no="${esc(s.no_karyawan)}"><td>${esc(s.no_karyawan)}</td><td>${esc(s.nik || '-')}</td>
+        <td><b>${esc(s.nama)}</b>${s._web.length ? `<div class="dsub webtag" title="${esc(s._web.map(k => LABEL_KOLOM[k]).join(', '))}">diubah di web</div>` : ''}</td>
         <td>${esc(s.perusahaan || '-')}</td><td>${esc(s.departemen || '-')}</td><td>${esc(s.jabatan || '-')}</td>
         <td><span class="st ${s.status === 'Aktif' ? 'ok' : 'mut'}">${esc(s.status)}</span></td>
         <td class="r">${sd ? sd.sisa : 0}${sd && sd.sisa_bioku != null && sd.sisa_bioku !== sd.sisa ? `<div class="dsub">Bioku ${sd.sisa_bioku}</div>` : ''}</td>
-        <td class="aksi"><button class="mbtn" data-kartu>Kartu</button></td></tr>`; }).join('')}
+        <td class="aksi"><button class="mbtn" data-edit>Edit</button> <button class="mbtn" data-kartu>Kartu</button></td></tr>`; }).join('')}
       </tbody></table>` : `<div class="kosong">${DATA.staf.length ? 'Tidak ada staf yang cocok.' : 'Belum ada data staf. Jalankan sinkron-staf.sh di WSL.'}</div>`;
   };
   isi();
@@ -1295,9 +1330,37 @@ function halStaf(pg) {
     isi();
   });
   pg.querySelector('#sTabel').addEventListener('click', e => {
-    if (!e.target.closest('[data-kartu]')) return;
-    const no = e.target.closest('tr').dataset.no, kd = kartuData(no);
-    if (kd) bukaModal({ judul: 'Kartu Cuti — ' + kd.kry.nama, html: K.kartuHtml(kd, KCTX()), bisaUbah: false });
+    const tr = e.target.closest('tr[data-no]'); if (!tr) return;
+    const no = tr.dataset.no;
+    if (e.target.closest('[data-edit]')) { u.edit = no; render(); pg.closest('.page')?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (e.target.closest('[data-kartu]')) {
+      const kd = kartuData(no);
+      if (kd) bukaModal({ judul: 'Kartu Cuti — ' + kd.kry.nama, html: K.kartuHtml(kd, KCTX()), bisaUbah: false });
+    }
+  });
+
+  const fm = pg.querySelector('#eForm');
+  if (!fm) return;
+  const asli = DATA.stafBioku.find(x => x.no_karyawan === u.edit);
+  pg.querySelector('#eTutup').addEventListener('click', () => { u.edit = null; render(); });
+  pg.querySelector('#eKembali').addEventListener('click', async () => {
+    const { error } = await sb.from('staf_web').delete().eq('no_karyawan', u.edit);
+    if (error) { pg.querySelector('#ePesan').textContent = 'Gagal: ' + error.message; return; }
+    toast2('Data staf dikembalikan ke Bioku.');
+    await muatData();
+  });
+  fm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = id => pg.querySelector(id).value;
+    const { row, kosong } = L.penimpaDari(asli, { status: v('#eStatus'), jabatan: v('#eJab'), departemen: v('#eDep'),
+      atasan_1_nama: v('#eAt1'), atasan_2_nama: v('#eAt2'), tgl_join: v('#eTgl') });
+    const q = kosong
+      ? sb.from('staf_web').delete().eq('no_karyawan', u.edit)
+      : sb.from('staf_web').upsert({ ...row, diubah_pada: new Date().toISOString() }, { onConflict: 'no_karyawan' });
+    const { error } = await q;
+    if (error) { pg.querySelector('#ePesan').textContent = 'Gagal menyimpan: ' + error.message; pg.querySelector('#ePesan').classList.add('bad'); return; }
+    toast2(kosong ? 'Tidak ada yang berbeda dari Bioku — data ikut Bioku.' : 'Perubahan data staf tersimpan.');
+    await muatData();
   });
 }
 

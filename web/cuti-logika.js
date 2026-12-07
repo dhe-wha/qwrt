@@ -94,5 +94,32 @@
       saringStaf([r], cari).length > 0);
   }
 
-  return { hitungHari, saringStaf, formatTanggal, ambilSemua, gabungPengajuan, saringDaftar };
+
+  /* ---------- penimpa data staf dari web (tabel staf_web) ----------
+     Kolom yang bisa diubah di web; nilai null = ikut Bioku. Sinkron tidak menyentuh penimpa. */
+  const KOLOM_WEB = ['status', 'jabatan', 'departemen', 'atasan_1_nama', 'atasan_2_nama', 'tgl_join'];
+  function terapkanStafWeb(staf, penimpa) {
+    const peta = new Map((penimpa || []).map(p => [p.no_karyawan, p]));
+    return (staf || []).map(s => {
+      const p = peta.get(s.no_karyawan);
+      const r = { ...s, _web: [], _asli: {} };
+      if (p) for (const k of KOLOM_WEB) {
+        if (p[k] != null && p[k] !== '') { r._asli[k] = s[k] ?? null; r[k] = p[k]; r._web.push(k); }
+      }
+      return r;
+    });
+  }
+  // Baris staf_web dari isian form: hanya nilai yang BERBEDA dari Bioku yang disimpan.
+  function penimpaDari(asli, isian) {
+    const row = { no_karyawan: asli.no_karyawan };
+    let kosong = true;
+    for (const k of KOLOM_WEB) {
+      const v = String(isian[k] ?? '').trim();
+      row[k] = v && v !== String(asli[k] ?? '') ? v : null;
+      if (row[k] != null) kosong = false;
+    }
+    return { row, kosong };
+  }
+
+  return { hitungHari, saringStaf, formatTanggal, ambilSemua, gabungPengajuan, saringDaftar, KOLOM_WEB, terapkanStafWeb, penimpaDari };
 });

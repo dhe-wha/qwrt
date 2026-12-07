@@ -24,7 +24,7 @@ tanpa mengubah apa pun.
 Lalu jalankan `cloud/003_saldo_bioku.sql` dengan cara yang sama. Hasil yang diharapkan:
 satu baris `003 OK | true | true`.
 
-Lalu jalankan `cloud/004_riwayat_bioku.sql` (hasil `004 OK | true`), `cloud/005_form_kartu_setting.sql` (hasil `005 OK`), dan `cloud/006_nama_kartu.sql` (hasil `006 OK | true`), berurutan.
+Lalu jalankan `cloud/004_riwayat_bioku.sql` (hasil `004 OK | true`), `cloud/005_form_kartu_setting.sql` (hasil `005 OK`), dan `cloud/006_nama_kartu.sql` (hasil `006 OK | true`), dan `cloud/007_staf_web.sql` (hasil `007 OK | true`), berurutan.
 
 Terakhir jalankan `cloud/002_uji_skema.sql`. Hasil yang diharapkan: satu baris
 `UJI LULUS | 0 | 0`. Uji ini tidak meninggalkan data apa pun.
