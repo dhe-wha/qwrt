@@ -1038,6 +1038,8 @@ function bukaEdit(id) {
     keterangan: c.keterangan || '', delegasi: c.delegasi || '', no_telp: c.no_telp || '', catatan_hrd: c.catatan_hrd || '',
     status: c.status, saldo_awal: c.saldo_awal || 0, sisa_saldo: c.sisa_saldo || 0, asli_hari: c.jumlah_hari };
   pilih('pengajuan');
+  // seperti Bioku: saldo dihitung ulang waktu pengajuan dibuka (pengajuan ini sendiri diabaikan)
+  hitungSaldo().then(() => { if (active === 'pengajuan') render(); });
 }
 
 const HARI_PENDEK = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
@@ -1315,7 +1317,7 @@ function halSetting(pg) {
       </tbody></table></div>
       <h3 style="margin-top:18px;font-size:14px">Tambah periode web</h3>
       <form id="stForm" class="frm" autocomplete="off">
-        <div class="fld2"><label for="pwTipe">Tipe</label><select id="pwTipe">${tipeSaldo.map(t => `<option value="${esc(t.kode)}">${esc(t.nama)}</option>`).join('')}</select></div>
+        <div class="fld2"><label for="pwTipe">Tipe</label><select id="pwTipe">${tipeSaldo.map(t => `<option value="${esc(t.kode)}"${t.kode === 'CT' ? ' selected' : ''}>${esc(t.nama)}</option>`).join('')}</select></div>
         <div class="fld2"><label for="pwJumlah">Jumlah hari hak</label><input id="pwJumlah" type="number" min="0" value="12"></div>
         <div class="fld2"><label for="pwAwal">Awal periode</label><input id="pwAwal" type="date"></div>
         <div class="fld2"><label for="pwAkhir">Akhir periode (tanggal matang)</label><input id="pwAkhir" type="date"></div>
