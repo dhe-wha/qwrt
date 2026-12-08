@@ -1,0 +1,67 @@
+/* ---------- Versi HP (/pwa/) ----------
+   Dimuat SESUDAH ../web/tema.css. Mode HP berlaku di semua lebar layar:
+   sidebar disembunyikan, menu di bawah, tabel tampil sebagai kartu (label dari hp.js), popup layar penuh. */
+#sky{display:none}
+.hp .sb{display:none}
+.hp .content{display:flex;flex:1;min-width:0}
+.hp .app{padding:max(8px,env(safe-area-inset-top)) 8px 0 8px;gap:0}
+.hp .panel{height:100%;padding:12px 12px calc(76px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;animation:none}
+.hp .top{gap:10px;margin-bottom:10px}
+.hp .top .ask{display:none}
+.hp .thumb{display:none}
+.hp .ws{flex:1;min-width:0}
+.hp .ws>div{min-width:0}
+.hp .ws b{font-size:15px;overflow:hidden;text-overflow:ellipsis}
+.hp .ws span{font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.hp .top>div[style]{display:none}
+.hp .khp{display:grid}
+.hp .me{gap:6px}
+.hp .ibtn,.hp .av{width:36px;height:36px}
+
+/* menu bawah: ikon + nama pendek, selebar layar */
+.hp .dock{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));transform:none;justify-content:space-between;gap:2px;padding:5px;border-radius:20px;
+  background:rgba(14,13,22,.88)}
+.hp .dock .t{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px;border-radius:15px;font-size:10px;line-height:1.1;text-align:center}
+.hp .dock .t span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hp .dock .t svg.i{width:21px;height:21px}
+.hp .dock .t.on::after{top:5px;right:calc(50% - 17px)}
+
+/* isi halaman */
+.hp .g{gap:10px}
+.hp .c{padding:14px;border-radius:18px}
+.hp .frm{grid-template-columns:1fr}
+.hp .fld2 input,.hp .fld2 select,.hp .fld2 textarea{font-size:16px}
+.hp .pbtn{height:46px}
+.hp .alat{gap:8px}
+.hp .alat .csearch{min-width:100%}
+.hp .alat select{height:42px;font-size:15px}
+.hp .chips{display:flex;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.hp .chips::-webkit-scrollbar{display:none}
+.hp .chips button{flex:none;padding:8px 12px}
+.hp .mbtn{padding:9px 13px;font-size:12.5px}
+.hp .toast2{bottom:calc(88px + env(safe-area-inset-bottom));max-width:calc(100% - 24px)}
+
+/* tabel → kartu per baris */
+.hp .tblwrap{overflow:visible}
+.hp .t,.hp .t tbody,.hp .t tr,.hp .t td{display:block;width:100%}
+.hp .t thead{display:none}
+.hp .t tbody tr{margin-bottom:10px;padding:8px 12px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+.hp .t tbody tr:hover{background:rgba(255,255,255,.05)}
+.hp .t td{position:relative;padding:5px 0 5px 38%;min-height:26px;white-space:normal;text-align:left;border-radius:0 !important;overflow-wrap:anywhere}
+.hp .t td::before{content:attr(data-l);position:absolute;left:0;top:7px;width:35%;font-size:10px;letter-spacing:.08em;font-weight:700;color:var(--mut);overflow-wrap:anywhere}
+.hp .t td:not([data-l]){padding-left:0}
+.hp .t td:not([data-l])::before{content:none}
+.hp .t tbody tr td:first-child{color:#fff;font-weight:600}
+.hp .t .r{text-align:left}
+.hp .t td.wrap{min-width:0}
+.hp .t td.aksi{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;padding:8px 0 4px;border-top:1px solid rgba(255,255,255,.07);margin-top:4px}
+.hp .t td.aksi:empty{display:none}
+.hp .t th.cek,.hp .t td.cek{text-align:left}
+.hp .hakcek{width:22px;height:22px}
+
+/* popup form & kartu: layar penuh */
+.hp .modal{padding:0}
+.hp .modal .kotak{width:100%;height:100%;border-radius:0}
+.hp .modal .kepala{flex-wrap:wrap;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
+.hp .modal .kepala b{flex-basis:100%;order:-1;font-size:14px}
+.hp .aksi-m{flex:1}

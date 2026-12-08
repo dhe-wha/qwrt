@@ -1,0 +1,17 @@
+{
+  "name": "Cuti Staf - Portal HRGA",
+  "short_name": "Cuti Staf",
+  "description": "Pengajuan cuti, data staf, dan monitoring dokumen staf",
+  "lang": "id",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#04060d",
+  "theme_color": "#0b1226",
+  "icons": [
+    { "src": "ikon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "ikon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "ikon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

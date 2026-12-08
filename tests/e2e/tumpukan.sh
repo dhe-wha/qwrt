@@ -96,14 +96,15 @@ server {
   listen 80;
   location /auth/v1/ { proxy_pass http://e2e-auth:9999/; proxy_set_header Host \$host; }
   location /rest/v1/ { proxy_pass http://e2e-rest:3000/; proxy_set_header Host \$host; }
-  location = /config.js { default_type application/javascript; alias /uji/config.js; }
-  location / { root /web; index index.html; }
+  location = /web/config.js { default_type application/javascript; alias /uji/config.js; }
+  location = / { return 302 /web/; }
+  location / { root /situs; index index.html; }
 }
 NGX
 printf "window.CUTI_CONFIG = { SUPABASE_URL: 'http://localhost:8099', SUPABASE_ANON: '%s' };\n" "$ANON" > "$conf/config.js"
 chmod 644 "$conf"/*
 docker run -d --name e2e-web --network $NET -p 127.0.0.1:8099:80 \
-  -v "$root/web:/web:ro" -v "$conf/default.conf:/etc/nginx/conf.d/default.conf:ro" -v "$conf/config.js:/uji/config.js:ro" nginx:alpine >/dev/null
+  -v "$root/web:/situs/web:ro" -v "$root/pwa:/situs/pwa:ro" -v "$conf/default.conf:/etc/nginx/conf.d/default.conf:ro" -v "$conf/config.js:/uji/config.js:ro" nginx:alpine >/dev/null
 
 for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:8099/rest/v1/ -H "apikey: $ANON" -H "Authorization: Bearer $ANON" && break; sleep 1; done
 for e in pemilik@uji.local orang@uji.local; do

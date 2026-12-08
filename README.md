@@ -7,7 +7,8 @@ tersimpan di cloud dan tidak dikirim balik ke Bioku.
 ```
 cloud/    SQL untuk Supabase cloud (skema cuti_staf + uji)
 sinkron/  skrip WSL: salin staf + hak cuti dari Bioku ke cloud
-web/      halaman web (GitHub Pages; akar repo mengarahkan ke sini)
+web/      halaman web (GitHub Pages; akar repo mengarahkan ke sini): index.html + tema.css + app.js
+pwa/      versi HP (PWA) di /pwa/: memakai tema.css & app.js yang sama, ditambah pwa.css, hp.js, manifest, service worker
 docs/     desain, rencana, dan tema asli (docs/tema/index.html)
 tests/    uji logika (Node) dan tumpukan Supabase tiruan untuk uji di peramban
 ```
@@ -102,6 +103,12 @@ Jalankan sesudah sinkron-staf.sh (staf harus sudah ada di cloud). Aman diulang: 
 perubahan di web. Dokumen berikutnya dicatat di menu Monitoring Dokumen. Status mengikuti tanggal: Dibuat,
 lalu Dikirim (Transport Cuti) / Diajukan (Kompensasi Cuti Panjang, Sewa Rumah) begitu tanggalnya diisi.
 
+## Versi HP (PWA)
+
+Buka https://qwrt.dhee.click/pwa/ di Chrome Android → menu ⋮ → **Tambahkan ke layar utama** / **Instal aplikasi**.
+Fiturnya sama dengan web karena kodenya sama (`web/app.js`); `pwa/` hanya mengatur tampilan HP. Data tetap butuh internet.
+Setiap rilis, naikkan `?v=` di `web/index.html` DAN `pwa/index.html` bersamaan.
+
 ## Aturan saldo
 
 - Hak cuti tahunan (CT) dihitung oleh Bioku sendiri lewat fungsi
@@ -133,5 +140,5 @@ bash sinkron/uji/uji-kunci.sh
 ```bash
 bash tests/e2e/tumpukan.sh naik
 ```
-Perintah terakhir membuka web di http://localhost:8099 dengan Supabase tiruan.
+Perintah terakhir membuka web di http://localhost:8099/web/ dan versi HP di http://localhost:8099/pwa/ dengan Supabase tiruan.
 Akun ujinya `pemilik@uji.local` / `rahasia123`. Matikan dengan `bash tests/e2e/tumpukan.sh turun`.

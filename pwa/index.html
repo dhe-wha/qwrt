@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="id" class="hp">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1226">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cuti Staf">
+<title>Cuti Staf</title>
+<link rel="icon" type="image/svg+xml" href="../web/favicon.svg?v=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="ikon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<!-- versi HP: kode & tema yang SAMA dengan /web/, ditambah pwa.css dan hp.js -->
+<link rel="stylesheet" href="../web/tema.css?v=20261208d">
+<link rel="stylesheet" href="pwa.css?v=20261208d">
+</head>
+<body>
+<canvas id="sky"></canvas>
+
+<!-- layar masuk / tidak diizinkan / belum dikonfigurasi -->
+<div class="layar hide" id="layar">
+  <div class="kartu">
+    <div class="logo" id="logo2"></div>
+    <div id="layarIsi"></div>
+  </div>
+</div>
+
+<div class="app hide" id="app">
+  <aside class="sb boot" id="sb" aria-label="Navigasi utama">
+    <div class="nav">
+      <div class="hd">
+        <button class="logo" id="logo" data-tip="Buka menu" data-kbd="Ctrl B" aria-label="Buka atau tutup menu"></button>
+        <div class="ttl fade"><b>Cuti Staf</b><span>Portal HRGA</span></div>
+        <button class="close fade" id="close" aria-label="Tutup menu"></button>
+      </div>
+
+      <label class="search" id="search" data-tip="Cari" data-kbd="Ctrl K">
+        <span id="sIcon"></span>
+        <input class="fade" id="q" type="search" placeholder="Cari menu..." autocomplete="off" aria-label="Cari menu">
+        <kbd class="fade">Ctrl K</kbd>
+      </label>
+
+      <div class="scroll" id="scroll">
+        <div class="ind" id="ind"></div>
+        <nav id="menu"></nav>
+      </div>
+
+      <div class="promo" data-tip="Data staf dari Bioku">
+        <div class="ring"><span id="crown"></span></div>
+        <div class="fade"><b id="nStaf">– staf</b><span id="tglSinkron">sinkron –</span></div>
+        <button class="up fade" id="muatUlang">Muat</button>
+      </div>
+
+      <div class="user" data-tip="Akun">
+        <div class="ava" id="ava">?</div>
+        <div class="fade" style="min-width:0"><b id="namaAkun" style="overflow:hidden;text-overflow:ellipsis">–</b><span>Pengguna</span></div>
+        <button class="more fade" aria-label="Keluar" title="Keluar" id="keluar"></button>
+      </div>
+    </div>
+
+    <div class="rail" aria-label="Aksi cepat">
+      <button class="main" aria-label="Pengajuan baru" title="Pengajuan baru" id="railMain"></button>
+      <hr>
+      <div class="acts" id="acts"></div>
+      <div class="vlabel" id="vlabel"></div>
+    </div>
+  </aside>
+
+  <main class="content">
+    <div class="panel">
+      <header class="top">
+        <div class="ws"><div class="thumb">CS</div><div><b id="pgTitle">Pengajuan Cuti</b><span id="pgSub">Data staf disalin dari Bioku</span></div></div>
+        <div style="margin-left:auto"></div>
+        <div class="me"><button class="ibtn" id="tuneBtn" aria-label="Muat ulang data" title="Muat ulang data"></button><button class="ibtn khp" id="keluar2" aria-label="Keluar" title="Keluar"></button><div class="av" id="av2">?</div></div>
+      </header>
+      <section class="pages" id="pages" aria-live="polite"></section>
+      <nav class="dock" id="dock" aria-label="Pintasan halaman"></nav>
+    </div>
+  </main>
+</div>
+<div id="tip"></div>
+
+<!-- popup form & kartu cuti -->
+<div class="modal hide" id="modal" role="dialog" aria-modal="true" aria-labelledby="mJudul">
+  <div class="kotak">
+    <div class="kepala"><b id="mJudul"></b><div id="mAksi" class="aksi-m"></div><button class="mbtn" id="mTutup" type="button">Tutup</button></div>
+    <iframe id="mFrame" title="Pratinjau form dan kartu cuti"></iframe>
+  </div>
+</div>
+
+<!-- versi dikunci + SRI: rilis CDN yang berubah tidak akan dijalankan. Saat menaikkan versi, hitung ulang hash:
+     curl -sL URL | openssl dgst -sha384 -binary | openssl base64 -A -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<!-- ?v= di sini harus SAMA dengan web/index.html; naikkan bersamaan setiap kali berkas web/ atau pwa/ berubah: tanpa itu peramban
+     (dan cache GitHub Pages ~10 menit) bisa memakai skrip lama bersama index.html baru. -->
+<script src="../web/config.js?v=20261208d"></script>
+<script src="../web/cuti-logika.js?v=20261208d"></script>
+<script src="../web/kartu-cuti.js?v=20261208d"></script>
+<script src="../web/app.js?v=20261208d"></script>
+<script src="hp.js?v=20261208d"></script>
+</body>
+</html>
