@@ -265,6 +265,7 @@ function bangunShell() {
   $('#mAksi').addEventListener('click', async e => {
     const b = e.target.closest('[data-m]'); if (!b) return;
     if (b.dataset.m === 'print') return printForm();
+    if (b.dataset.m === 'cetak') return cetakLihat();
     if (await simpanForm()) $('#mFrame').srcdoc = dokumenCuti(formKeE(UI.form));
   });
 
@@ -301,12 +302,15 @@ function pilih(k, first) {
 }
 
 // =================== popup form & kartu ===================
-/* opsi: { judul, html, bisaUbah } — bisaUbah menampilkan Simpan & Print (pengajuan yang sedang diisi). */
-function bukaModal({ judul, html, bisaUbah }) {
+/* opsi: { judul, html, bisaUbah, cetak } — bisaUbah menampilkan Simpan & Print (pengajuan yang sedang diisi);
+   cetak = { html, sesudah } menampilkan Print saja (cetak ulang dari Daftar Pengajuan). */
+let MODAL_CETAK = null;
+function bukaModal({ judul, html, bisaUbah, cetak }) {
   $('#mJudul').textContent = judul;
+  MODAL_CETAK = cetak || null;
   $('#mAksi').innerHTML = bisaUbah
     ? `<button class="mbtn" data-m="simpan">${ic('check')} Simpan</button><button class="mbtn ya" data-m="print">${ic('printer')} Print</button>`
-    : '';
+    : cetak ? `<button class="mbtn ya" data-m="cetak">${ic('printer')} Print</button>` : '';
   $('#mFrame').srcdoc = html;
   $('#modal').classList.remove('hide');
 }
@@ -393,12 +397,20 @@ function printForm() {
   const m = masalahForm(f);
   if (m) { toast2('Belum bisa dicetak: ' + m); return; }
   const status = f.status === 'draft' ? 'dicetak' : f.status;
-  const html = dokumenCuti(formKeE(f, status));
+  if (!bukaCetak(dokumenCuti(formKeE(f, status)))) return;
+  simpanForm(status, true).then(ok => { if (ok) toast2('Tercetak dan tersimpan (status: dicetak).'); });
+}
+function bukaCetak(html) {           // dipanggil langsung dari klik, tanpa await sebelumnya
   const w = window.open('', '_blank');
-  if (!w) { toast2('Peramban memblokir jendela cetak. Izinkan pop-up untuk situs ini, lalu tekan Print lagi.'); return; }
+  if (!w) { toast2('Peramban memblokir jendela cetak. Izinkan pop-up untuk situs ini, lalu tekan Print lagi.'); return false; }
   w.document.open(); w.document.write(html); w.document.close();
   w.focus(); w.print();
-  simpanForm(status, true).then(ok => { if (ok) toast2('Tercetak dan tersimpan (status: dicetak).'); });
+  return true;
+}
+/* Print dari popup Lihat (Daftar Pengajuan): cetak ulang apa adanya. Pengajuan web yang masih draft naik ke 'dicetak'. */
+function cetakLihat() {
+  const c = MODAL_CETAK; if (!c) return;
+  if (bukaCetak(c.html) && c.sesudah) c.sesudah();
 }
 function lihatForm() {
   const f = UI.form;
@@ -565,7 +577,14 @@ function lihatBaris(sumber, id) {
       delegasi: r.delegasi, no_telp: '', catatan_hrd: '', saldo_awal: r.saldo_awal, sisa_saldo: r.sisa_saldo, status: r.status };
   }
   if (!s) { toast2('Data staf untuk pengajuan ini tidak ditemukan.'); return; }
-  bukaModal({ judul: `Form & Kartu Cuti — ${s.nama} (${sumber === 'web' ? 'Web' : 'Bioku'})`, html: dokumenCuti(e), bisaUbah: false });
+  const draft = sumber === 'web' && e.status === 'draft';
+  const cetak = { html: dokumenCuti(draft ? { ...e, status: 'dicetak' } : e) };
+  if (draft) cetak.sesudah = async () => {
+    const { error } = await sb.from('pengajuan_cuti').update({ status: 'dicetak', diubah_pada: new Date().toISOString() }).eq('id', id).eq('status', 'draft');
+    if (error) { toast2('Tercetak, tapi status gagal disimpan: ' + error.message); return; }
+    toast2('Tercetak (status: dicetak).'); await muatData();
+  };
+  bukaModal({ judul: `Form & Kartu Cuti — ${s.nama} (${sumber === 'web' ? 'Web' : 'Bioku'})`, html: dokumenCuti(e), bisaUbah: false, cetak });
 }
 
 function halDaftar(pg) {
