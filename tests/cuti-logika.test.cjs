@@ -121,3 +121,70 @@ test('saringDokumen: per jenis, tahun (tanggal surat / dibuat), status, cari nam
   assert.deepEqual(ids({ jenis: 'F-TPCT', cari: 'budi' }), [2]);
   assert.deepEqual(ids({ jenis: 'F-TSRS', cari: '002/F' }), [3]);
 });
+
+// ---------- jatuh tempo Transport Cuti ----------
+const jt = (join, dok, hari, status = 'Aktif') =>
+  L.jatuhTempoTransport([{ no_karyawan: 'A', tgl_join: join, status }], dok.map(t => ({ jenis: 'F-TPCT', no_karyawan: 'A', tanggal_surat: t })), hari)[0];
+test('ulangTahun biasa & 29 Feb', () => {
+  assert.equal(L.ulangTahun('2022-02-15', 2), '2024-02-15');
+  assert.equal(L.ulangTahun('2024-02-29', 1), '2025-02-28');
+  assert.equal(L.ulangTahun('2024-02-29', 4), '2028-02-29');
+});
+test('jatuh tempo: belum 1 tahun = nanti', () => {
+  const r = jt('2026-06-01', [], '2026-12-08');
+  assert.equal(r.status, 'nanti'); assert.equal(r.ke, 1); assert.equal(r.ultah, '2027-06-01'); assert.equal(r.mulai, '2027-05-02');
+});
+test('jatuh tempo: masuk 30 hari = ajukan, batas tepat', () => {
+  assert.equal(jt('2022-01-07', [], '2026-12-08').status, 'ajukan');       // ultah 2027-01-07, buka 2026-12-08
+  assert.equal(jt('2022-01-08', ['2026-01-02'], '2026-12-08').status, 'nanti');  // buka besok, siklus lalu sudah
+  assert.equal(jt('2022-01-07', [], '2026-12-08').sisa, 30);
+});
+test('jatuh tempo: hari ultah sendiri masih siklus itu', () => {
+  const r = jt('2022-12-08', [], '2026-12-08');
+  assert.equal(r.status, 'ajukan'); assert.equal(r.ke, 4); assert.equal(r.sisa, 0);
+});
+test('jatuh tempo: dokumen menutup siklus = sudah', () => {
+  const r = jt('2022-01-07', ['2026-12-01'], '2026-12-08');
+  assert.equal(r.status, 'sudah'); assert.equal(r.dok.tanggal_surat, '2026-12-01');
+});
+test('jatuh tempo: siklus lalu tanpa dokumen = lewat', () => {
+  const r = jt('2022-03-01', [], '2026-11-20');                              // ultah 2026-03-01 terlewat
+  assert.equal(r.status, 'lewat'); assert.equal(r.ke, 4); assert.equal(r.ultah, '2026-03-01'); assert.equal(r.sisa, -264);
+});
+test('jatuh tempo: siklus lalu ada dokumen = nanti, batas 90 hari', () => {
+  assert.equal(jt('2022-03-01', ['2026-09-15'], '2026-11-20').status, 'nanti');   // terlambat 198 hari
+  assert.equal(jt('2022-03-01', ['2025-12-01'], '2026-11-20').status, 'nanti');   // tepat 90 hari sebelum ultah 2026-03-01
+  assert.equal(jt('2022-03-01', ['2025-11-30'], '2026-11-20').status, 'lewat');   // 91 hari sebelum: siklus sebelumnya
+});
+test('jatuh tempo: dicatat saat lewat menutup tahun yang terlewat', () => {
+  const r = jt('2022-03-01', [], '2026-11-20');
+  assert.equal(r.status, 'lewat'); assert.equal(r.batas, '2026-11-30');
+  assert.equal(jt('2022-03-01', ['2026-11-20'], '2026-11-20').status, 'nanti');   // < 2026-12-01: menutup ke-4
+  assert.equal(jt('2022-03-01', [], '2026-12-01').hangus, 4);
+});
+test('jatuh tempo: terlewat lebih dari jendelanya = hangus, fokus tahun berikutnya', () => {
+  const r = jt('2024-02-01', [], '2026-12-08');      // ultah ke-2 2026-02-01, jendela habis 2026-11-02
+  assert.equal(r.status, 'nanti'); assert.equal(r.ke, 3); assert.equal(r.hangus, 2);
+  assert.equal(jt('2024-02-01', [], '2026-11-02').status, 'lewat');
+  assert.equal(jt('2024-02-01', [], '2026-11-03').status, 'nanti');
+  assert.equal(jt('2024-02-01', ['2026-01-01'], '2026-12-08').hangus, null);
+});
+test('jatuh tempo: jendela buka, tahun lalu kosong = ajukan', () => {
+  const r = jt('2022-01-07', [], '2026-12-08');
+  assert.equal(r.status, 'ajukan'); assert.equal(r.ke, 5); assert.equal(r.hangus, 4);
+});
+test('jatuh tempo: tahun pertama belum lewat tidak dianggap lewat', () => {
+  assert.equal(jt('2026-01-10', [], '2026-12-08').status, 'nanti');
+});
+test('jatuh tempo: tanpa tgl masuk, staf tidak aktif disaring, jenis lain diabaikan', () => {
+  assert.equal(jt(null, [], '2026-12-08').status, 'tanpa');
+  assert.equal(jt('2022-01-07', [], '2026-12-08', 'Non Aktif'), undefined);
+  const r = L.jatuhTempoTransport([{ no_karyawan: 'A', tgl_join: '2022-01-07', status: 'Aktif' }],
+    [{ jenis: 'F-KCPK', no_karyawan: 'A', tanggal_surat: '2026-12-01' }, { jenis: 'F-TPCT', no_karyawan: 'B', tanggal_surat: '2026-12-01' }], '2026-12-08')[0];
+  assert.equal(r.status, 'ajukan');
+});
+test('jatuh tempo: tanggal dokumen cadangan tgl_kirim', () => {
+  const r = L.jatuhTempoTransport([{ no_karyawan: 'A', tgl_join: '2022-01-07', status: 'Aktif' }],
+    [{ jenis: 'F-TPCT', no_karyawan: 'A', tanggal_surat: null, tgl_kirim: '2026-12-05' }], '2026-12-08')[0];
+  assert.equal(r.status, 'sudah');
+});

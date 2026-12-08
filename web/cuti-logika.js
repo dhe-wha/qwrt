@@ -142,6 +142,54 @@
     });
   }
 
+  /* ---------- Jatuh tempo Transport Cuti (F-TPCT) ----------
+     Hak transport cuti jatuh pada setiap ulang tahun masa kerja (tgl_join + n tahun, n >= 1) dan diajukan
+     mulai 30 hari sebelumnya. Satu dokumen F-TPCT menutup ulang tahun ke-n bila tanggalnya jatuh di
+     [ultah ke-n − 90 hari, ultah ke-(n+1) − 90 hari): jendela tidak tumpang tindih, sesuai data Glide
+     (pengajuan paling awal 64 hari sebelum, paling telat 196 hari sesudah). Ulang tahun yang belum
+     tertutup tampil "lewat" sampai jendelanya habis; sesudah itu hangus dan hanya dicatat di `hangus`.
+     Tanggal dokumen = tanggal surat, atau tanggal dikirim/dibuat bila kosong. */
+  const BUKA_HARI = 30, AWAL_HARI = 90;
+  const keUTC = s => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  const keTeks = t => new Date(t).toISOString().slice(0, 10);
+  const tambahHari = (s, n) => keTeks(keUTC(s) + n * 864e5);
+  const selisihHari = (a, b) => Math.round((keUTC(a) - keUTC(b)) / 864e5);
+  function ulangTahun(join, n) {           // 29 Feb → 28 Feb di tahun bukan kabisat
+    const [y, m, d] = String(join).slice(0, 10).split('-').map(Number);
+    const akhir = new Date(Date.UTC(y + n, m, 0)).getUTCDate();
+    return `${y + n}-${String(m).padStart(2, '0')}-${String(Math.min(d, akhir)).padStart(2, '0')}`;
+  }
+  const tglDok = d => d.tanggal_surat || d.tgl_kirim || d.tgl_dibuat || null;
+  function jatuhTempoTransport(staf, dok, hari) {
+    const perStaf = new Map();
+    for (const d of dok || []) {
+      if (d.jenis !== 'F-TPCT' || !tglDok(d)) continue;
+      if (!perStaf.has(d.no_karyawan)) perStaf.set(d.no_karyawan, []);
+      perStaf.get(d.no_karyawan).push(d);
+    }
+    return (staf || []).filter(s => s.status === 'Aktif').map(s => {
+      const r = { no_karyawan: s.no_karyawan, tgl_join: s.tgl_join || null };
+      if (!s.tgl_join) return { ...r, status: 'tanpa' };
+      const milik = (perStaf.get(s.no_karyawan) || []).slice().sort((a, b) => tglDok(b).localeCompare(tglDok(a)));
+      const awal = n => tambahHari(ulangTahun(s.tgl_join, n), -AWAL_HARI);
+      const menutup = n => (n < 1 ? null : milik.find(d => tglDok(d) >= awal(n) && tglDok(d) < awal(n + 1)) || null);
+      let n = 1;
+      while (ulangTahun(s.tgl_join, n) < hari) n++;
+      const ultah = ulangTahun(s.tgl_join, n), mulai = tambahHari(ultah, -BUKA_HARI);
+      const dasar = { ...r, ke: n, ultah, mulai, sisa: selisihHari(ultah, hari), terakhir: milik[0] || null,
+        hangus: n > 1 && hari >= awal(n) && !menutup(n - 1) ? n - 1 : null };
+      const dNext = menutup(n);
+      if (dNext) return { ...dasar, status: 'sudah', dok: dNext };
+      if (n > 1 && hari < awal(n) && !menutup(n - 1)) {
+        const lalu = ulangTahun(s.tgl_join, n - 1);
+        return { ...dasar, status: 'lewat', ke: n - 1, ultah: lalu, mulai: tambahHari(lalu, -BUKA_HARI), sisa: selisihHari(lalu, hari),
+          batas: tambahHari(awal(n), -1) };
+      }
+      if (hari >= mulai) return { ...dasar, status: 'ajukan' };
+      return { ...dasar, status: 'nanti', dok: menutup(n - 1) };
+    });
+  }
+
   return { hitungHari, saringStaf, formatTanggal, ambilSemua, gabungPengajuan, saringDaftar, KOLOM_WEB, terapkanStafWeb, penimpaDari,
-    JENIS_DOK, statusDokumen, saringDokumen };
+    JENIS_DOK, statusDokumen, saringDokumen, ulangTahun, jatuhTempoTransport };
 });
