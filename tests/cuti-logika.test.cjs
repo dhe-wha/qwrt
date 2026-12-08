@@ -188,3 +188,14 @@ test('jatuh tempo: tanggal dokumen cadangan tgl_kirim', () => {
     [{ jenis: 'F-TPCT', no_karyawan: 'A', tanggal_surat: null, tgl_kirim: '2026-12-05' }], '2026-12-08')[0];
   assert.equal(r.status, 'sudah');
 });
+
+// ---------- hak dokumen ----------
+test('hakDokumen: tanpa baris = semua true', () => {
+  assert.deepEqual(L.hakDokumen(new Map(), 'A'), { tr_ct: true, ct_5thn: true, sewa: true });
+  assert.deepEqual(L.hakDokumen(null, 'A'), { tr_ct: true, ct_5thn: true, sewa: true });
+  assert.deepEqual(L.hakDokumen(new Map([['A', { tr_ct: false, ct_5thn: true, sewa: false }]]), 'A'), { tr_ct: false, ct_5thn: true, sewa: false });
+});
+test('barisHak: semua centang = null (hapus), selain itu baris lengkap', () => {
+  assert.equal(L.barisHak('A', { tr_ct: true, ct_5thn: true, sewa: true }), null);
+  assert.deepEqual(L.barisHak('A', { tr_ct: false, ct_5thn: true, sewa: true }), { no_karyawan: 'A', tr_ct: false, ct_5thn: true, sewa: true });
+});

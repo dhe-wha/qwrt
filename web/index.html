@@ -351,6 +351,8 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .pinfo b{display:block;font-size:14.5px}
 .pinfo span{display:block;font-size:11.5px;color:var(--mut)}
 .on-dot{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:#22c55e;border:2.5px solid #2f2a3a}
+.t th.cek,.t td.cek{text-align:center}
+.hakcek{width:17px;height:17px;accent-color:#5c92f5;cursor:pointer}
 .st{font-size:11px;font-weight:700;padding:4px 9px;border-radius:8px;flex:none}
 .st.ok{color:#86efac;background:rgba(34,197,94,.14)}
 .st.warn{color:#fcd34d;background:rgba(245,158,11,.16)}
@@ -647,9 +649,9 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <!-- Naikkan ?v= di tiga baris ini setiap kali cuti-logika.js / kartu-cuti.js / config.js berubah: tanpa itu peramban
      (dan cache GitHub Pages ~10 menit) bisa memakai skrip lama bersama index.html baru. -->
-<script src="config.js?v=20261208b"></script>
-<script src="cuti-logika.js?v=20261208b"></script>
-<script src="kartu-cuti.js?v=20261208b"></script>
+<script src="config.js?v=20261208c"></script>
+<script src="cuti-logika.js?v=20261208c"></script>
+<script src="kartu-cuti.js?v=20261208c"></script>
 <script>
 'use strict';
 // =================== ikon (garis 24x24, dari tema) ===================
@@ -730,7 +732,7 @@ async function keluar() { if (sb) await sb.auth.signOut(); location.reload(); }
 // =================== data ===================
 const K = window.KartuCuti;
 const DATA = { dokumen: [], staf: [], stafBioku: [], stafMap: new Map(), saldo: new Map(), cuti: [], riwayat: [], periodeBioku: [], periodeWeb: [],
-  tipe: [], tipeMap: new Map(), pt: new Map(), ttd: new Map(), ttdJabatan: new Map(), atur: {}, saya: null };
+  tipe: [], tipeMap: new Map(), hak: new Map(), pt: new Map(), ttd: new Map(), ttdJabatan: new Map(), atur: {}, saya: null };
 
 async function muatData() {
   // semua lewat halaman + urutan tetap: satu permintaan bisa terpotong diam-diam di 1000 baris
@@ -759,6 +761,9 @@ async function muatData() {
   // Monitoring Dokumen (boleh gagal sebelum migrasi 008)
   const dk = await L.ambilSemua((a, b) => sb.from('dokumen_staf').select('*').order('id').range(a, b));
   DATA.dokumen = dk.error ? [] : dk.data;
+  // centang hak dokumen per staf (boleh gagal sebelum migrasi 009: semua dianggap dicentang)
+  const { data: hd } = await sb.from('hak_dokumen').select('*');
+  DATA.hak = new Map((hd || []).map(r => [r.no_karyawan, r]));
   DATA.stafBioku = rs;
   DATA.staf = L.terapkanStafWeb(rs, sw || []); DATA.stafMap = new Map(DATA.staf.map(s => [s.no_karyawan, s]));
   DATA.saldo = new Map(rv.map(r => [r.no_karyawan, r]));
@@ -1321,12 +1326,13 @@ function halStaf(pg) {
     const rows = L.saringStaf(DATA.staf, u.cari).filter(s =>
       !u.status || (u.status === 'Aktif' ? s.status === 'Aktif' : s.status !== 'Aktif'));
     pg.querySelector('#sTabel').innerHTML = rows.length ? `<table class="t"><thead><tr>
-        <th>NO</th><th>NIK</th><th>NAMA</th><th>PT</th><th>DEPARTEMEN</th><th>JABATAN</th><th>STATUS</th><th class="r">SISA CT</th><th></th></tr></thead><tbody>
+        <th>NO</th><th>NIK</th><th>NAMA</th><th>PT</th><th>DEPARTEMEN</th><th>JABATAN</th><th>STATUS</th><th class="r">SISA CT</th>${L.HAK_DOK.map(([, l, j]) => `<th class="cek" title="${j}">${l.toUpperCase()}</th>`).join('')}<th></th></tr></thead><tbody>
       ${rows.map(s => { const sd = DATA.saldo.get(s.no_karyawan); return `<tr data-no="${esc(s.no_karyawan)}"><td>${esc(s.no_karyawan)}</td><td>${esc(s.nik || '-')}</td>
         <td><b>${esc(s.nama)}</b>${s._web.length ? `<div class="dsub webtag" title="${esc(s._web.map(k => LABEL_KOLOM[k]).join(', '))}">diubah di web</div>` : ''}</td>
         <td>${esc(s.perusahaan || '-')}</td><td>${esc(s.departemen || '-')}</td><td>${esc(s.jabatan || '-')}</td>
         <td><span class="st ${s.status === 'Aktif' ? 'ok' : 'mut'}">${esc(s.status)}</span></td>
         <td class="r">${sd ? sd.sisa : 0}${sd && sd.sisa_bioku != null && sd.sisa_bioku !== sd.sisa ? `<div class="dsub">Bioku ${sd.sisa_bioku}</div>` : ''}</td>
+        ${(h => L.HAK_DOK.map(([k, l, j]) => `<td class="cek"><input type="checkbox" class="hakcek" data-hak="${k}" aria-label="${j}"${h[k] ? ' checked' : ''}></td>`).join(''))(L.hakDokumen(DATA.hak, s.no_karyawan))}
         <td class="aksi"><button class="mbtn" data-edit>Edit</button> <button class="mbtn" data-kartu>Kartu</button></td></tr>`; }).join('')}
       </tbody></table>` : `<div class="kosong">${DATA.staf.length ? 'Tidak ada staf yang cocok.' : 'Belum ada data staf. Jalankan sinkron-staf.sh di WSL.'}</div>`;
   };
@@ -1337,6 +1343,17 @@ function halStaf(pg) {
     u.status = b.dataset.v;
     pg.querySelectorAll('#sStatus button').forEach(x => x.classList.toggle('on', x === b));
     isi();
+  });
+  pg.querySelector('#sTabel').addEventListener('change', async e => {
+    const cb = e.target.closest('[data-hak]'), tr = e.target.closest('tr[data-no]'); if (!cb || !tr) return;
+    const no = tr.dataset.no, hak = { ...L.hakDokumen(DATA.hak, no), [cb.dataset.hak]: cb.checked };
+    const row = L.barisHak(no, hak);
+    cb.disabled = true;
+    const { error } = row ? await sb.from('hak_dokumen').upsert({ ...row, diubah_pada: new Date().toISOString() }, { onConflict: 'no_karyawan' })
+                          : await sb.from('hak_dokumen').delete().eq('no_karyawan', no);
+    cb.disabled = false;
+    if (error) { cb.checked = !cb.checked; toast2('Gagal menyimpan centang: ' + error.message); return; }
+    if (row) DATA.hak.set(no, row); else DATA.hak.delete(no);
   });
   pg.querySelector('#sTabel').addEventListener('click', e => {
     const tr = e.target.closest('tr[data-no]'); if (!tr) return;
@@ -1511,12 +1528,13 @@ const JT_STATUS = {
 };
 function halTransport(pg) {
   const u = UI.transport, hari = hariIni();
-  const semua = L.jatuhTempoTransport(DATA.staf, DATA.dokumen, hari);
+  const tanpaHak = DATA.staf.filter(s => s.status === 'Aktif' && !L.hakDokumen(DATA.hak, s.no_karyawan).tr_ct).length;
+  const semua = L.jatuhTempoTransport(DATA.staf.filter(s => L.hakDokumen(DATA.hak, s.no_karyawan).tr_ct), DATA.dokumen, hari);
   const n = k => semua.filter(r => r.status === k).length;
   const pilihan = [['perlu', `Perlu tindakan (${n('lewat') + n('ajukan')})`], ['lewat', `Terlewat (${n('lewat')})`], ['ajukan', `Waktunya ajukan (${n('ajukan')})`],
     ['nanti', `Belum waktunya (${n('nanti')})`], ['sudah', `Sudah diajukan (${n('sudah')})`], ['', `Semua (${semua.length})`]];
   pg.innerHTML = `<div class="g"><div class="c wide">
-    <div class="alat"><span class="dsub">Transport cuti diajukan mulai 30 hari sebelum ulang tahun masa kerja (tanggal masuk + n tahun). Dokumen Transport Cuti dihitung untuk ulang tahun yang jendelanya memuat tanggal suratnya: 90 hari sebelum sampai 275 hari sesudah. Staf aktif saja.</span></div>
+    <div class="alat"><span class="dsub">Transport cuti diajukan mulai 30 hari sebelum ulang tahun masa kerja (tanggal masuk + n tahun). Dokumen Transport Cuti dihitung untuk ulang tahun yang jendelanya memuat tanggal suratnya: 90 hari sebelum sampai 275 hari sesudah. Staf aktif yang dicentang Tr_CT di Data Staf${tanpaHak ? ` (${tanpaHak} staf tidak dicentang, disembunyikan)` : ''}.</span></div>
     <div class="alat">
       <label class="csearch">${ic('search')}<input id="jtCari" placeholder="Cari nama, no karyawan, PT..." value="${esc(u.cari)}"></label>
       <div class="chips" id="jtStatus">${pilihan.map(([v, l]) => `<button data-v="${v}" class="${u.status === v ? 'on' : ''}">${l}</button>`).join('')}</div>

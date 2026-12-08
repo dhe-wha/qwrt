@@ -190,6 +190,19 @@
     });
   }
 
+  /* ---------- Hak dokumen per staf (hak_dokumen) ----------
+     Tanpa baris = semua dicentang. Baris disimpan hanya bila ada yang tidak dicentang. */
+  const HAK_DOK = [['tr_ct', 'Tr_CT', 'Transport Cuti'], ['ct_5thn', 'CT_5Thn', 'Kompensasi Cuti 5 Tahun'], ['sewa', 'Sewa', 'Sewa Rumah']];
+  function hakDokumen(peta, no) {
+    const r = peta && peta.get ? peta.get(no) : null;
+    return Object.fromEntries(HAK_DOK.map(([k]) => [k, !r || r[k] !== false]));
+  }
+  function barisHak(no, hak) {             // → null bila semua dicentang (hapus baris)
+    const row = { no_karyawan: no };
+    HAK_DOK.forEach(([k]) => { row[k] = hak[k] !== false; });
+    return HAK_DOK.every(([k]) => row[k]) ? null : row;
+  }
+
   return { hitungHari, saringStaf, formatTanggal, ambilSemua, gabungPengajuan, saringDaftar, KOLOM_WEB, terapkanStafWeb, penimpaDari,
-    JENIS_DOK, statusDokumen, saringDokumen, ulangTahun, jatuhTempoTransport };
+    JENIS_DOK, statusDokumen, saringDokumen, ulangTahun, jatuhTempoTransport, HAK_DOK, hakDokumen, barisHak };
 });
