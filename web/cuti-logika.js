@@ -204,6 +204,37 @@
     return HAK_DOK.every(([k]) => row[k]) ? null : row;
   }
 
+  /* ---------- keluarga staf: Bioku (keluarga_bioku) + perubahan web (keluarga_web) ----------
+     Baris web dengan bioku_id menimpa baris Bioku itu (hapus = disembunyikan); tanpa bioku_id = ditambah di web.
+     Hasil per baris: _sumber 'bioku' | 'ubah' | 'baru', _bioku_id, _web_id. */
+  const KOLOM_KEL = ['hubungan', 'nama', 'jk', 'tgl_lahir', 'no_bpjs_kes', 'no_inhealth'];
+  const URUT_HUB = { Suami: 1, Istri: 1, Anak: 2 };
+  function gabungKeluarga(bioku, web) {
+    const penimpa = new Map((web || []).filter(w => w.bioku_id != null).map(w => [Number(w.bioku_id), w]));
+    const hasil = [];
+    for (const b of bioku || []) {
+      const w = penimpa.get(Number(b.id));
+      if (w && w.hapus) continue;
+      hasil.push(w ? { ...b, ...pilih(w), _sumber: 'ubah', _bioku_id: b.id, _web_id: w.id, _asli: b }
+                   : { ...b, _sumber: 'bioku', _bioku_id: b.id, _web_id: null });
+    }
+    for (const w of web || []) {
+      if (w.bioku_id == null && !w.hapus) hasil.push({ ...w, _sumber: 'baru', _bioku_id: null, _web_id: w.id });
+    }
+    const kunci = r => [URUT_HUB[r.hubungan] ?? 3, r.tgl_lahir || '9999', r.nama || ''];
+    return hasil.sort((a, b) => { const x = kunci(a), y = kunci(b);
+      return x[0] - y[0] || String(x[1]).localeCompare(String(y[1])) || String(x[2]).localeCompare(String(y[2])); });
+  }
+  function pilih(r) { return Object.fromEntries(KOLOM_KEL.map(k => [k, r[k] ?? null])); }
+  // Baris keluarga_web dari isian form. Mengubah baris Bioku menjadi sama persis = null (hapus penimpa, ikut Bioku).
+  function barisKeluargaWeb(no, isian, asliBioku) {
+    const row = { no_karyawan: no, bioku_id: asliBioku ? asliBioku.id : null, hapus: false };
+    for (const k of KOLOM_KEL) { const v = String(isian[k] ?? '').trim(); row[k] = v || null; }
+    if (!row.nama) return { galat: 'Nama wajib diisi.' };
+    if (asliBioku && KOLOM_KEL.every(k => (row[k] ?? '') === String(asliBioku[k] ?? ''))) return { row: null };
+    return { row };
+  }
+
   return { hitungHari, saringStaf, formatTanggal, ambilSemua, gabungPengajuan, saringDaftar, KOLOM_WEB, terapkanStafWeb, penimpaDari,
-    JENIS_DOK, statusDokumen, saringDokumen, ulangTahun, jatuhTempoTransport, HAK_DOK, hakDokumen, barisHak };
+    JENIS_DOK, statusDokumen, saringDokumen, ulangTahun, jatuhTempoTransport, HAK_DOK, hakDokumen, barisHak, KOLOM_KEL, gabungKeluarga, barisKeluargaWeb };
 });

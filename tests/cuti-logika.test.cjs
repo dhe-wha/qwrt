@@ -210,3 +210,27 @@ test('penimpa nomor BPJS/Inhealth: isi di web menimpa; sama dengan Bioku tidak d
   const r = L.terapkanStafWeb([b], [p.row])[0];
   assert.deepEqual([r.no_bpjs_tk, r.no_bpjs_kes, r._web], ['11111111111', '0001234567890', ['no_bpjs_kes']]);
 });
+
+// ---------- keluarga: Bioku + perubahan web ----------
+const KB = [{ id: 7, no_karyawan: 'S1', hubungan: 'Anak', nama: 'Cici', jk: 'Perempuan', tgl_lahir: '2015-01-01', no_bpjs_kes: null, no_inhealth: null },
+            { id: 8, no_karyawan: 'S1', hubungan: 'Istri', nama: 'Ina', jk: 'Perempuan', tgl_lahir: '1990-01-01', no_bpjs_kes: '0001', no_inhealth: null },
+            { id: 9, no_karyawan: 'S1', hubungan: 'Anak', nama: 'Dodi', jk: 'Laki-laki', tgl_lahir: '2018-01-01', no_bpjs_kes: null, no_inhealth: null }];
+test('gabungKeluarga: ubah menimpa, hapus menyembunyikan, baru ditambah, urut istri lalu anak menurut tgl lahir', () => {
+  const r = L.gabungKeluarga(KB, [
+    { id: 1, no_karyawan: 'S1', bioku_id: 8, hapus: false, hubungan: 'Istri', nama: 'Ina Lestari', jk: 'Perempuan', tgl_lahir: '1990-01-01', no_bpjs_kes: '0002', no_inhealth: '55' },
+    { id: 2, no_karyawan: 'S1', bioku_id: 9, hapus: true },
+    { id: 3, no_karyawan: 'S1', bioku_id: null, hapus: false, hubungan: 'Anak', nama: 'Bayu', jk: 'Laki-laki', tgl_lahir: '2024-05-01' }]);
+  assert.deepEqual(r.map(x => [x.nama, x._sumber]), [['Ina Lestari', 'ubah'], ['Cici', 'bioku'], ['Bayu', 'baru']]);
+  assert.equal(r[0].no_inhealth, '55');
+  assert.equal(r[0]._asli.nama, 'Ina');
+  assert.equal(KB[1].nama, 'Ina', 'data Bioku tidak boleh berubah');
+  assert.deepEqual(L.gabungKeluarga(KB, []).map(x => x.id), [8, 7, 9]);
+});
+test('barisKeluargaWeb: nama wajib; sama dengan Bioku = null; spasi dirapikan', () => {
+  assert.ok(L.barisKeluargaWeb('S1', { nama: '  ' }).galat);
+  assert.equal(L.barisKeluargaWeb('S1', { ...KB[1] }, KB[1]).row, null);
+  const u = L.barisKeluargaWeb('S1', { ...KB[1], nama: ' Ina L ' }, KB[1]).row;
+  assert.deepEqual([u.bioku_id, u.nama, u.hapus, u.no_inhealth], [8, 'Ina L', false, null]);
+  const b = L.barisKeluargaWeb('S1', { hubungan: 'Anak', nama: 'Bayu', tgl_lahir: '' }).row;
+  assert.deepEqual([b.bioku_id, b.tgl_lahir], [null, null]);
+});

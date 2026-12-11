@@ -77,7 +77,7 @@ async function keluar() { if (sb) await sb.auth.signOut(); location.reload(); }
 // =================== data ===================
 const K = window.KartuCuti;
 const DATA = { dokumen: [], staf: [], stafBioku: [], stafMap: new Map(), saldo: new Map(), cuti: [], riwayat: [], periodeBioku: [], periodeWeb: [],
-  tipe: [], tipeMap: new Map(), hak: new Map(), keluarga: new Map(), pt: new Map(), ttd: new Map(), ttdJabatan: new Map(), atur: {}, saya: null };
+  tipe: [], tipeMap: new Map(), hak: new Map(), keluarga: new Map(), kelHapus: new Map(), pt: new Map(), ttd: new Map(), ttdJabatan: new Map(), atur: {}, saya: null };
 
 async function muatData() {
   // semua lewat halaman + urutan tetap: satu permintaan bisa terpotong diam-diam di 1000 baris
@@ -111,8 +111,14 @@ async function muatData() {
   DATA.hak = new Map((hd || []).map(r => [r.no_karyawan, r]));
   // keluarga staf dari Bioku (boleh gagal sebelum migrasi 010)
   const { data: kl } = await sb.from('keluarga_bioku').select('*').order('no_karyawan').order('urutan').order('id');
-  DATA.keluarga = new Map();
-  (kl || []).forEach(r => { if (!DATA.keluarga.has(r.no_karyawan)) DATA.keluarga.set(r.no_karyawan, []); DATA.keluarga.get(r.no_karyawan).push(r); });
+  // perubahan keluarga dari web (boleh gagal sebelum migrasi 012)
+  const { data: kw } = await sb.from('keluarga_web').select('*').order('id');
+  const kelompok = rows => { const m = new Map(); (rows || []).forEach(r => { if (!m.has(r.no_karyawan)) m.set(r.no_karyawan, []); m.get(r.no_karyawan).push(r); }); return m; };
+  const kb = kelompok(kl), kwm = kelompok(kw);
+  DATA.keluarga = new Map([...new Set([...kb.keys(), ...kwm.keys()])].map(no => [no, L.gabungKeluarga(kb.get(no), kwm.get(no))]));
+  // anggota Bioku yang dihapus di web (hanya yang masih ada di Bioku), untuk tombol "tampilkan lagi"
+  const idBioku = new Set((kl || []).map(r => Number(r.id)));
+  DATA.kelHapus = kelompok((kw || []).filter(w => w.hapus && idBioku.has(Number(w.bioku_id))));
   DATA.stafBioku = rs;
   DATA.staf = L.terapkanStafWeb(rs, sw || []); DATA.stafMap = new Map(DATA.staf.map(s => [s.no_karyawan, s]));
   DATA.saldo = new Map(rv.map(r => [r.no_karyawan, r]));
@@ -327,7 +333,7 @@ const formKosong = () => ({ id: null, no: '', cari: '', tgl_pengajuan: hariIni()
 const UI = {  // keadaan isian yang bertahan saat data dimuat ulang
   form: formKosong(),
   daftar: { cari: '', tahun: String(new Date().getFullYear()), status: 'aktif', sumber: '' },
-  staf: { cari: '', status: 'Aktif', edit: null, detail: null },
+  staf: { cari: '', status: 'Aktif', edit: null, detail: null, kel: null },  // kel: 'baru' | 'b:<id Bioku>' | 'w:<id web>'
   setting: { no: '' },
   dokumen: { jenis: 'F-TPCT', cari: '', tahun: '', status: '', edit: null },
   transport: { cari: '', status: 'perlu' },
@@ -686,10 +692,36 @@ function panelEditStaf(no) {
     </form></div>`;
 }
 
+const HUB_KEL = ['Istri', 'Suami', 'Anak'];
+function cariKeluarga(no, kunci) {
+  return (DATA.keluarga.get(no) || []).find(k => (k._sumber === 'baru' ? 'w:' + k._web_id : 'b:' + k._bioku_id) === kunci) || null;
+}
+function formKeluarga(no, kunci) {
+  const k = kunci === 'baru' ? { hubungan: 'Anak' } : cariKeluarga(no, kunci) || {};
+  const asal = c => k._sumber === 'ubah' ? `<small class="m">Bioku: ${esc((c === 'tgl_lahir' ? L.formatTanggal(k._asli[c]) : k._asli[c]) || '-')}</small>` : '';
+  const isian = (id, l, c, extra = '') => `<div class="fld2"><label for="${id}">${l} ${asal(c)}</label><input id="${id}" value="${esc(k[c] || '')}" ${extra}></div>`;
+  return `<form id="kForm" class="frm kform" autocomplete="off">
+    <div class="fld2"><label for="kHub">Hubungan ${asal('hubungan')}</label><input id="kHub" list="lHub" value="${esc(k.hubungan || '')}"></div>
+    ${isian('kNama', 'Nama', 'nama', 'required')}
+    <div class="fld2"><label for="kJk">JK ${asal('jk')}</label><select id="kJk">${['', 'Laki-laki', 'Perempuan'].map(v =>
+      `<option value="${v}"${(k.jk || '') === v ? ' selected' : ''}>${v || '-'}</option>`).join('')}${k.jk && !['Laki-laki', 'Perempuan'].includes(k.jk) ? `<option selected>${esc(k.jk)}</option>` : ''}</select></div>
+    ${isian('kTgl', 'Tanggal lahir', 'tgl_lahir', 'type="date"')}
+    ${isian('kKes', 'No BPJS Kesehatan', 'no_bpjs_kes', 'inputmode="numeric"')}
+    ${isian('kInh', 'No Mandiri Inhealth', 'no_inhealth', 'inputmode="numeric"')}
+    <datalist id="lHub">${HUB_KEL.map(h => `<option value="${h}">`).join('')}</datalist>
+    <div class="full"><div class="pesan" id="kPesan"></div><div class="tombol3">
+      <button class="pbtn" type="submit">${ic('check')}${kunci === 'baru' ? 'Tambah' : 'Simpan'}</button>
+      ${k._sumber === 'ubah' ? `<button class="pbtn sek" type="button" data-kkembali>${ic('refresh')}Kembalikan ke Bioku</button>` : ''}
+      <button class="pbtn sek" type="button" data-kbatal>Batal</button></div></div>
+  </form>`;
+}
+
 function panelDetailStaf(no) {
   const s = DATA.stafMap.get(no); if (!s) return '';
   const kv = (l, v, k) => `<div class="kv"><span>${l}${k && s._web.includes(k) ? ' <small class="webtag">diubah di web</small>' : ''}</span><b>${esc(v || '-')}</b></div>`;
-  const kel = DATA.keluarga.get(no) || [];
+  const kel = DATA.keluarga.get(no) || [], uk = UI.staf.kel;
+  const kunciKel = k => k._sumber === 'baru' ? 'w:' + k._web_id : 'b:' + k._bioku_id;
+  const tagKel = k => k._sumber === 'bioku' ? '' : `<div class="dsub webtag">${k._sumber === 'baru' ? 'ditambah di web' : 'diubah di web'}</div>`;
   return `<div class="c wide" id="panelDetail"><div class="hrow"><div><h3>${esc(s.nama)}</h3>
       <div class="dsub">${esc(s.no_karyawan)} · NIK ${esc(s.nik || '-')} · ${esc(DATA.pt.get(s.perusahaan) || s.perusahaan || '-')}</div></div></div>
     <div class="detail2">
@@ -697,11 +729,15 @@ function panelDetailStaf(no) {
         ${kv('Atasan 1', s.atasan_1_nama)}${kv('Atasan 2', s.atasan_2_nama)}</div>
       <div>${kv('No BPJS Ketenagakerjaan', s.no_bpjs_tk, 'no_bpjs_tk')}${kv('No BPJS Kesehatan', s.no_bpjs_kes, 'no_bpjs_kes')}${kv('No Mandiri Inhealth', s.no_inhealth, 'no_inhealth')}</div>
     </div>
-    <h4 class="sub-h">Keluarga (${kel.length})</h4>
-    ${kel.length ? `<div class="tblwrap"><table class="t"><thead><tr><th>HUBUNGAN</th><th>NAMA</th><th>JK</th><th>TGL LAHIR</th><th>BPJS KESEHATAN</th><th>MANDIRI INHEALTH</th></tr></thead><tbody>
-      ${kel.map(k => `<tr><td>${esc(k.hubungan || '-')}</td><td><b>${esc(k.nama || '-')}</b></td><td>${esc(k.jk || '-')}</td><td>${L.formatTanggal(k.tgl_lahir)}</td>
-        <td>${esc(k.no_bpjs_kes || '-')}</td><td>${esc(k.no_inhealth || '-')}</td></tr>`).join('')}</tbody></table></div>`
-      : '<div class="kosong kecil">Belum ada data keluarga di Bioku.</div>'}
+    <div class="hrow kelhead"><h4 class="sub-h">Keluarga (${kel.length})</h4>${uk ? '' : `<button class="mbtn" type="button" data-ktambah>${ic('plus')}Tambah anggota</button>`}</div>
+    ${uk ? formKeluarga(no, uk) : ''}
+    ${kel.length ? `<div class="tblwrap"><table class="t" id="kTabel"><thead><tr><th>HUBUNGAN</th><th>NAMA</th><th>JK</th><th>TGL LAHIR</th><th>BPJS KESEHATAN</th><th>MANDIRI INHEALTH</th><th></th></tr></thead><tbody>
+      ${kel.map(k => `<tr data-kkey="${esc(kunciKel(k))}"><td>${esc(k.hubungan || '-')}</td><td><b>${esc(k.nama || '-')}</b>${tagKel(k)}</td><td>${esc(k.jk || '-')}</td><td>${L.formatTanggal(k.tgl_lahir)}</td>
+        <td>${esc(k.no_bpjs_kes || '-')}</td><td>${esc(k.no_inhealth || '-')}</td>
+        <td class="aksi"><button class="mbtn" type="button" data-kubah>Ubah</button> <button class="mbtn bad" type="button" data-khapus>Hapus</button></td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="kosong kecil">Belum ada data keluarga.</div>'}
+    ${(DATA.kelHapus.get(no) || []).length ? `<div class="dsub">${DATA.kelHapus.get(no).length} anggota dari Bioku dihapus di web.
+      <button class="mbtn" type="button" data-kpulih>${ic('refresh')}Tampilkan lagi</button></div>` : ''}
     <div class="tombol3"><button class="pbtn sek" type="button" data-dedit>${ic('check')}Edit</button>
       <button class="pbtn sek" type="button" data-dkartu>${ic('file')}Kartu Cuti</button>
       <button class="pbtn sek" type="button" data-dtutup>Tutup</button></div></div>`;
@@ -749,19 +785,71 @@ function halStaf(pg) {
     if (row) DATA.hak.set(no, row); else DATA.hak.delete(no);
   });
   const pd = pg.querySelector('#panelDetail');
-  if (pd) pd.addEventListener('click', e => {
-    if (e.target.closest('[data-dtutup]')) { u.detail = null; render(); return; }
-    if (e.target.closest('[data-dedit]')) { u.edit = u.detail; u.detail = null; render(); return; }
+  if (pd) pd.addEventListener('click', async e => {
+    if (e.target.closest('[data-dtutup]')) { u.detail = null; u.kel = null; render(); return; }
+    if (e.target.closest('[data-ktambah]')) { u.kel = 'baru'; render(); return; }
+    if (e.target.closest('[data-kbatal]')) { u.kel = null; render(); return; }
+    const ktr = e.target.closest('tr[data-kkey]');
+    if (ktr && e.target.closest('[data-kubah]')) { u.kel = ktr.dataset.kkey; render(); return; }
+    if (ktr && e.target.closest('[data-khapus]')) {
+      const td = e.target.closest('td'); td.dataset.asli = td.innerHTML;
+      td.innerHTML = '<button class="mbtn ya" type="button" data-kya>Ya, hapus</button> <button class="mbtn" type="button" data-ktidak>Tidak</button>';
+      return;
+    }
+    if (ktr && e.target.closest('[data-ktidak]')) { const td = e.target.closest('td'); td.innerHTML = td.dataset.asli; return; }
+    if (ktr && e.target.closest('[data-kya]')) {
+      const k = cariKeluarga(u.detail, ktr.dataset.kkey); if (!k) return;
+      const { error } = k._sumber === 'baru'
+        ? await sb.from('keluarga_web').delete().eq('id', k._web_id)
+        : await sb.from('keluarga_web').upsert({ no_karyawan: u.detail, bioku_id: k._bioku_id, hapus: true, ...Object.fromEntries(L.KOLOM_KEL.map(c => [c, null])),
+            diubah_pada: new Date().toISOString() }, { onConflict: 'bioku_id' });
+      if (error) { toast2('Gagal menghapus: ' + error.message); return; }
+      toast2(k._sumber === 'baru' ? 'Anggota keluarga dihapus.' : 'Anggota keluarga disembunyikan di web (data Bioku tidak berubah).');
+      if (u.kel === ktr.dataset.kkey) u.kel = null;
+      await muatData(); return;
+    }
+    if (e.target.closest('[data-kpulih]')) {
+      const ids = (DATA.kelHapus.get(u.detail) || []).map(w => w.id); if (!ids.length) return;
+      const { error } = await sb.from('keluarga_web').delete().in('id', ids);
+      if (error) { toast2('Gagal: ' + error.message); return; }
+      toast2('Anggota keluarga dari Bioku ditampilkan lagi.'); await muatData(); return;
+    }
+    if (e.target.closest('[data-kkembali]')) {
+      const k = cariKeluarga(u.detail, u.kel); if (!k || !k._web_id) return;
+      const { error } = await sb.from('keluarga_web').delete().eq('id', k._web_id);
+      if (error) { toast2('Gagal: ' + error.message); return; }
+      toast2('Data keluarga dikembalikan ke Bioku.'); u.kel = null; await muatData(); return;
+    }
+    if (e.target.closest('[data-dedit]')) { u.edit = u.detail; u.detail = null; u.kel = null; render(); return; }
     if (e.target.closest('[data-dkartu]')) {
       const kd = kartuData(u.detail);
       if (kd) bukaModal({ judul: 'Kartu Cuti — ' + kd.kry.nama, html: K.kartuHtml(kd, KCTX()), bisaUbah: false });
     }
   });
+  const kf = pg.querySelector('#kForm');
+  if (kf) kf.addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = id => pg.querySelector(id).value, psn = pg.querySelector('#kPesan');
+    const k = u.kel === 'baru' ? null : cariKeluarga(u.detail, u.kel);
+    if (u.kel !== 'baru' && !k) { u.kel = null; render(); return; }
+    const asli = k && k._sumber !== 'baru' ? (k._asli || k) : null;
+    const h = L.barisKeluargaWeb(u.detail, { hubungan: v('#kHub'), nama: v('#kNama'), jk: v('#kJk'), tgl_lahir: v('#kTgl'),
+      no_bpjs_kes: v('#kKes'), no_inhealth: v('#kInh') }, asli ? { ...asli, id: k._bioku_id } : null);
+    if (h.galat) { psn.textContent = h.galat; psn.classList.add('bad'); return; }
+    const kini = new Date().toISOString();
+    const { error } = !h.row ? (k._web_id ? await sb.from('keluarga_web').delete().eq('id', k._web_id) : { error: null })
+      : k && k._sumber === 'baru' ? await sb.from('keluarga_web').update({ ...h.row, diubah_pada: kini }).eq('id', k._web_id)
+      : asli ? await sb.from('keluarga_web').upsert({ ...h.row, diubah_pada: kini }, { onConflict: 'bioku_id' })
+      : await sb.from('keluarga_web').insert(h.row);
+    if (error) { psn.textContent = 'Gagal menyimpan: ' + error.message; psn.classList.add('bad'); return; }
+    toast2(!h.row ? 'Tidak ada yang berbeda dari Bioku — data ikut Bioku.' : u.kel === 'baru' ? 'Anggota keluarga ditambah.' : 'Data keluarga tersimpan.');
+    u.kel = null; await muatData();
+  });
   pg.querySelector('#sTabel').addEventListener('click', e => {
     const tr = e.target.closest('tr[data-no]'); if (!tr) return;
     const no = tr.dataset.no;
-    if (!e.target.closest('button, input, label, a')) { u.detail = no; u.edit = null; render(); pg.closest('.page')?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
-    if (e.target.closest('[data-edit]')) { u.detail = null; u.edit = no; render(); pg.closest('.page')?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (!e.target.closest('button, input, label, a')) { u.detail = no; u.edit = null; u.kel = null; render(); pg.closest('.page')?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (e.target.closest('[data-edit]')) { u.detail = null; u.edit = no; u.kel = null; render(); pg.closest('.page')?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (e.target.closest('[data-kartu]')) {
       const kd = kartuData(no);
       if (kd) bukaModal({ judul: 'Kartu Cuti — ' + kd.kry.nama, html: K.kartuHtml(kd, KCTX()), bisaUbah: false });

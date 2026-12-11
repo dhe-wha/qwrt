@@ -565,3 +565,6 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}
 .sub-h{margin:18px 0 6px;font-size:13px;letter-spacing:.06em;color:var(--mut)}
 @media (max-width:820px){ .detail2{grid-template-columns:1fr} }
 .hp .detail2{grid-template-columns:1fr}
+.kelhead{align-items:center;justify-content:space-between;margin-top:6px}
+.kelhead .sub-h{margin:12px 0 6px}
+.kform{margin:4px 0 12px;padding:12px;border:1px solid var(--line);border-radius:14px}
