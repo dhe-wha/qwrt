@@ -38,6 +38,7 @@ jalan "007 staf_web" $M $root/cloud/005_form_kartu_setting.sql $root/cloud/006_n
 jalan "008 dokumen_staf" $M $root/cloud/005_form_kartu_setting.sql $root/cloud/006_nama_kartu.sql $root/cloud/007_staf_web.sql $root/cloud/008_dokumen_staf.sql $root/tests/sql/uji_008.sql || gagal=1
 jalan "009 hak_dokumen" $M $root/cloud/005_form_kartu_setting.sql $root/cloud/006_nama_kartu.sql $root/cloud/007_staf_web.sql $root/cloud/008_dokumen_staf.sql $root/cloud/009_hak_dokumen.sql $root/tests/sql/uji_009.sql || gagal=1
 jalan "010 bpjs & keluarga" $M $root/cloud/005_form_kartu_setting.sql $root/cloud/006_nama_kartu.sql $root/cloud/007_staf_web.sql $root/cloud/008_dokumen_staf.sql $root/cloud/009_hak_dokumen.sql $root/cloud/010_bpjs_keluarga.sql $root/tests/sql/uji_010.sql || gagal=1
+jalan "011 staf_web bpjs" $M $root/cloud/005_form_kartu_setting.sql $root/cloud/006_nama_kartu.sql $root/cloud/007_staf_web.sql $root/cloud/008_dokumen_staf.sql $root/cloud/009_hak_dokumen.sql $root/cloud/010_bpjs_keluarga.sql $root/cloud/011_staf_web_bpjs.sql $root/tests/sql/uji_011.sql || gagal=1
 jalan "migrasi web lama" $M $root/tests/sql/isi_web_lama.sql $root/cloud/005_form_kartu_setting.sql $root/tests/sql/cek_web_lama.sql || gagal=1
 # gerbang: harus ditolak
 db_baru

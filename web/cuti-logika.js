@@ -97,7 +97,8 @@
 
   /* ---------- penimpa data staf dari web (tabel staf_web) ----------
      Kolom yang bisa diubah di web; nilai null = ikut Bioku. Sinkron tidak menyentuh penimpa. */
-  const KOLOM_WEB = ['status', 'jabatan', 'departemen', 'atasan_1_nama', 'atasan_2_nama', 'tgl_join'];
+  const KOLOM_WEB = ['status', 'jabatan', 'departemen', 'atasan_1_nama', 'atasan_2_nama', 'tgl_join',
+    'no_bpjs_tk', 'no_bpjs_kes', 'no_inhealth'];
   function terapkanStafWeb(staf, penimpa) {
     const peta = new Map((penimpa || []).map(p => [p.no_karyawan, p]));
     return (staf || []).map(s => {

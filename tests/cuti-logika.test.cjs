@@ -95,7 +95,8 @@ test('terapkanStafWeb: nilai web menimpa, kolom null ikut Bioku, asli dicatat', 
 });
 test('penimpaDari: hanya yang berbeda dari Bioku disimpan; sama/kosong = ikut Bioku', () => {
   const p = L.penimpaDari(STAF_B[0], { status: 'Aktif', jabatan: ' Kepala ', departemen: '', atasan_1_nama: 'Budi', atasan_2_nama: 'Cici', tgl_join: '2020-01-06' });
-  assert.deepEqual(p.row, { no_karyawan: 'S1', status: null, jabatan: 'Kepala', departemen: null, atasan_1_nama: null, atasan_2_nama: 'Cici', tgl_join: null });
+  assert.deepEqual(p.row, { no_karyawan: 'S1', status: null, jabatan: 'Kepala', departemen: null, atasan_1_nama: null, atasan_2_nama: 'Cici', tgl_join: null,
+    no_bpjs_tk: null, no_bpjs_kes: null, no_inhealth: null });
   assert.equal(p.kosong, false);
   assert.equal(L.penimpaDari(STAF_B[0], { status: 'Aktif', jabatan: 'Staff', departemen: 'HR', atasan_1_nama: 'Budi', atasan_2_nama: '', tgl_join: '2020-01-06' }).kosong, true);
 });
@@ -198,4 +199,14 @@ test('hakDokumen: tanpa baris = semua true', () => {
 test('barisHak: semua centang = null (hapus), selain itu baris lengkap', () => {
   assert.equal(L.barisHak('A', { tr_ct: true, ct_5thn: true, sewa: true }), null);
   assert.deepEqual(L.barisHak('A', { tr_ct: false, ct_5thn: true, sewa: true }), { no_karyawan: 'A', tr_ct: false, ct_5thn: true, sewa: true });
+});
+
+test('penimpa nomor BPJS/Inhealth: isi di web menimpa; sama dengan Bioku tidak disimpan', () => {
+  const b = { ...STAF_B[0], no_bpjs_tk: '11111111111', no_bpjs_kes: null, no_inhealth: null };
+  const p = L.penimpaDari(b, { status: 'Aktif', jabatan: 'Staff', departemen: 'HR', atasan_1_nama: 'Budi', tgl_join: '2020-01-06',
+    no_bpjs_tk: '11111111111', no_bpjs_kes: ' 0001234567890 ', no_inhealth: '' });
+  assert.equal(p.kosong, false);
+  assert.deepEqual([p.row.no_bpjs_tk, p.row.no_bpjs_kes, p.row.no_inhealth], [null, '0001234567890', null]);
+  const r = L.terapkanStafWeb([b], [p.row])[0];
+  assert.deepEqual([r.no_bpjs_tk, r.no_bpjs_kes, r._web], ['11111111111', '0001234567890', ['no_bpjs_kes']]);
 });

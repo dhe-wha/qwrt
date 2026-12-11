@@ -655,7 +655,8 @@ function halDaftar(pg) {
 
 // ---------- Data Staf ----------
 const LABEL_KOLOM = { status: 'Status', jabatan: 'Jabatan', departemen: 'Departemen', atasan_1_nama: 'Atasan 1',
-  atasan_2_nama: 'Atasan 2', tgl_join: 'Tanggal masuk' };
+  atasan_2_nama: 'Atasan 2', tgl_join: 'Tanggal masuk',
+  no_bpjs_tk: 'No BPJS Ketenagakerjaan', no_bpjs_kes: 'No BPJS Kesehatan', no_inhealth: 'No Mandiri Inhealth' };
 function panelEditStaf(no) {
   const s = DATA.stafMap.get(no), b = DATA.stafBioku.find(x => x.no_karyawan === no);
   if (!s || !b) return '';
@@ -673,6 +674,9 @@ function panelEditStaf(no) {
       <div class="fld2"><label for="eDep">Departemen ${asal('departemen')}</label><input id="eDep" list="lDep" value="${esc(s.departemen || '')}"></div>
       <div class="fld2"><label for="eAt1">Atasan 1 ${asal('atasan_1_nama')}</label><input id="eAt1" list="lNama" value="${esc(s.atasan_1_nama || '')}"></div>
       <div class="fld2"><label for="eAt2">Atasan 2 ${asal('atasan_2_nama')}</label><input id="eAt2" list="lNama" value="${esc(s.atasan_2_nama || '')}"></div>
+      <div class="fld2"><label for="eTk">No BPJS Ketenagakerjaan ${asal('no_bpjs_tk')}</label><input id="eTk" inputmode="numeric" value="${esc(s.no_bpjs_tk || '')}"></div>
+      <div class="fld2"><label for="eKes">No BPJS Kesehatan ${asal('no_bpjs_kes')}</label><input id="eKes" inputmode="numeric" value="${esc(s.no_bpjs_kes || '')}"></div>
+      <div class="fld2"><label for="eInh">No Mandiri Inhealth ${asal('no_inhealth')}</label><input id="eInh" inputmode="numeric" value="${esc(s.no_inhealth || '')}"></div>
       <datalist id="lDep">${deps.map(d => `<option value="${esc(d)}">`).join('')}</datalist>
       <datalist id="lNama">${nama.map(d => `<option value="${esc(d)}">`).join('')}</datalist>
       <div class="full"><div class="pesan" id="ePesan"></div><div class="tombol3">
@@ -684,14 +688,14 @@ function panelEditStaf(no) {
 
 function panelDetailStaf(no) {
   const s = DATA.stafMap.get(no); if (!s) return '';
-  const kv = (l, v) => `<div class="kv"><span>${l}</span><b>${esc(v || '-')}</b></div>`;
+  const kv = (l, v, k) => `<div class="kv"><span>${l}${k && s._web.includes(k) ? ' <small class="webtag">diubah di web</small>' : ''}</span><b>${esc(v || '-')}</b></div>`;
   const kel = DATA.keluarga.get(no) || [];
   return `<div class="c wide" id="panelDetail"><div class="hrow"><div><h3>${esc(s.nama)}</h3>
       <div class="dsub">${esc(s.no_karyawan)} · NIK ${esc(s.nik || '-')} · ${esc(DATA.pt.get(s.perusahaan) || s.perusahaan || '-')}</div></div></div>
     <div class="detail2">
       <div>${kv('Departemen', s.departemen)}${kv('Jabatan', s.jabatan)}${kv('Status', s.status)}${kv('Tanggal masuk', L.formatTanggal(s.tgl_join))}
         ${kv('Atasan 1', s.atasan_1_nama)}${kv('Atasan 2', s.atasan_2_nama)}</div>
-      <div>${kv('No BPJS Ketenagakerjaan', s.no_bpjs_tk)}${kv('No BPJS Kesehatan', s.no_bpjs_kes)}${kv('No Mandiri Inhealth', s.no_inhealth)}</div>
+      <div>${kv('No BPJS Ketenagakerjaan', s.no_bpjs_tk, 'no_bpjs_tk')}${kv('No BPJS Kesehatan', s.no_bpjs_kes, 'no_bpjs_kes')}${kv('No Mandiri Inhealth', s.no_inhealth, 'no_inhealth')}</div>
     </div>
     <h4 class="sub-h">Keluarga (${kel.length})</h4>
     ${kel.length ? `<div class="tblwrap"><table class="t"><thead><tr><th>HUBUNGAN</th><th>NAMA</th><th>JK</th><th>TGL LAHIR</th><th>BPJS KESEHATAN</th><th>MANDIRI INHEALTH</th></tr></thead><tbody>
@@ -778,7 +782,8 @@ function halStaf(pg) {
     e.preventDefault();
     const v = id => pg.querySelector(id).value;
     const { row, kosong } = L.penimpaDari(asli, { status: v('#eStatus'), jabatan: v('#eJab'), departemen: v('#eDep'),
-      atasan_1_nama: v('#eAt1'), atasan_2_nama: v('#eAt2'), tgl_join: v('#eTgl') });
+      atasan_1_nama: v('#eAt1'), atasan_2_nama: v('#eAt2'), tgl_join: v('#eTgl'),
+      no_bpjs_tk: v('#eTk'), no_bpjs_kes: v('#eKes'), no_inhealth: v('#eInh') });
     const q = kosong
       ? sb.from('staf_web').delete().eq('no_karyawan', u.edit)
       : sb.from('staf_web').upsert({ ...row, diubah_pada: new Date().toISOString() }, { onConflict: 'no_karyawan' });

@@ -25,7 +25,7 @@ tanpa mengubah apa pun.
 Lalu jalankan `cloud/003_saldo_bioku.sql` dengan cara yang sama. Hasil yang diharapkan:
 satu baris `003 OK | true | true`.
 
-Lalu jalankan `cloud/004_riwayat_bioku.sql` (hasil `004 OK | true`), `cloud/005_form_kartu_setting.sql` (hasil `005 OK`), dan `cloud/006_nama_kartu.sql` (hasil `006 OK | true`), `cloud/007_staf_web.sql` (hasil `007 OK | true`), `cloud/008_dokumen_staf.sql` (hasil `008 OK | true`), `cloud/009_hak_dokumen.sql` (hasil `009 OK | true`), dan `cloud/010_bpjs_keluarga.sql` (hasil `010 OK | true`), berurutan.
+Lalu jalankan `cloud/004_riwayat_bioku.sql` (hasil `004 OK | true`), `cloud/005_form_kartu_setting.sql` (hasil `005 OK`), dan `cloud/006_nama_kartu.sql` (hasil `006 OK | true`), `cloud/007_staf_web.sql` (hasil `007 OK | true`), `cloud/008_dokumen_staf.sql` (hasil `008 OK | true`), `cloud/009_hak_dokumen.sql` (hasil `009 OK | true`), `cloud/010_bpjs_keluarga.sql` (hasil `010 OK | true`), dan `cloud/011_staf_web_bpjs.sql` (hasil `011 OK | true`), berurutan.
 
 Terakhir jalankan `cloud/002_uji_skema.sql`. Hasil yang diharapkan: satu baris
 `UJI LULUS | 0 | 0`. Uji ini tidak meninggalkan data apa pun.
@@ -88,7 +88,7 @@ hasilnya sama. Staf yang keluar tidak dihapus dari cloud; hanya statusnya yang d
 Kolom yang disalin: no karyawan, NIK, nama, PT, departemen, jabatan, tanggal masuk,
 status, saldo cuti tahunan menurut Bioku, riwayat pengajuan cuti staf di Bioku (tanpa no telp), no BPJS
 Ketenagakerjaan, no BPJS Kesehatan, no Mandiri Inhealth, dan keluarga staf (hubungan, nama, JK, tanggal lahir,
-no BPJS Kesehatan, no Inhealth; perlu migrasi 010). Data ini tampil di kartu detail saat baris Data Staf diklik.
+no BPJS Kesehatan, no Inhealth; perlu migrasi 010). Data ini tampil di kartu detail saat baris Data Staf diklik. Nomor BPJS/Inhealth staf juga bisa diubah lewat Edit (staf_web, migrasi 011); nilai web tidak ditimpa sinkron.
 Riwayat Bioku tampil di Daftar Pengajuan dengan sumber "Bioku" dan tidak bisa diubah dari web. Kolom berikut **tidak** disalin: No KTP (staf maupun keluarga), telp, alamat,
 rekening, dan tempat lahir.
 
