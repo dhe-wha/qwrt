@@ -30,6 +30,8 @@ docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/clou
 docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/006_nama_kartu.sql" >/dev/null 2>&1
 docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/007_staf_web.sql" >/dev/null 2>&1
 docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/008_dokumen_staf.sql" >/dev/null 2>&1
+docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/009_hak_dokumen.sql" >/dev/null 2>&1
+docker exec -i cloud-tiruan psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/010_bpjs_keluarga.sql" >/dev/null 2>&1
 docker exec cloud-tiruan psql -q -U postgres -c "insert into cuti_staf.pengguna(email) values ('pemilik@uji.local')" >/dev/null
 docker exec cloud-tiruan psql -q -U supabase_admin -d postgres -c "alter role authenticator with login password 'uji'" >/dev/null
 
@@ -77,6 +79,10 @@ K1="$(printf 'KTP:3201000000000001' | md5sum | cut -c1-32)"
 [ "$(q "select nama||'|'||jabatan from cuti_staf.pengguna where email='pemilik@uji.local'")" = "Pemilik Uji|HR-GA Officer" ] || lapor "GAGAL: nama pengguna dari app_user"
 [ "$(q "select count(*) from cuti_staf.pengguna")" = 1 ] || lapor "GAGAL: sinkron menambah pengguna"
 [ "$(q "select jabatan from cuti_staf.penandatangan where level='HR-GA'")" = "Staff HR" ] || lapor "GAGAL: jabatan penandatangan"
+grep -q "bpjs 3, keluarga 2" <<<"$out" || lapor "GAGAL: ringkasan bpjs/keluarga: $out"
+[ "$(q "select string_agg(no_karyawan||'='||coalesce(no_bpjs_tk,'-')||'/'||coalesce(no_bpjs_kes,'-')||'/'||coalesce(no_inhealth,'-'), ',' order by no_karyawan) from cuti_staf.staf")" = "S001=11122233344/0001112223334/8001234567,S002=-/0009998887776/-,S003=-/-/-" ] || lapor "GAGAL: nomor bpjs cloud $(q "select string_agg(no_karyawan||'='||coalesce(no_bpjs_tk,'-')||'/'||coalesce(no_bpjs_kes,'-'), ',') from cuti_staf.staf")"
+[ "$(q "select string_agg(id||':'||nama||':'||coalesce(no_bpjs_kes,'-')||':'||coalesce(no_inhealth,'-'), ',' order by id) from cuti_staf.keluarga_bioku")" = "11:Ina Keluarga:0001112223335:8001234568,12:Ali Keluarga:-:-" ] || lapor "GAGAL: keluarga cloud $(q "select string_agg(id||':'||nama, ',') from cuti_staf.keluarga_bioku")"
+[ "$(q "select count(*) from information_schema.columns where table_schema='cuti_staf' and table_name='keluarga_bioku' and column_name in ('no_ktp','tempat_lahir')")" = 0 ] || lapor "GAGAL: kolom pribadi keluarga ada di cloud"
 
 # impor dokumen staf: hanya F-TPCT/F-KCPK/F-TSRS milik staf, tidak batal; aman diulang
 out="$(BIOKU_DB=bioku-tiruan ENV_FILE="$tmp/env" bash "$root/sinkron/impor-dokumen.sh" 2>&1)" || lapor "GAGAL: impor dokumen exit≠0: $out"

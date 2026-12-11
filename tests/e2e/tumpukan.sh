@@ -50,6 +50,7 @@ docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/006_
 docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/007_staf_web.sql" >/dev/null 2>&1 || { echo "007 gagal"; exit 1; }
 docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/008_dokumen_staf.sql" >/dev/null 2>&1 || { echo "008 gagal"; exit 1; }
 docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/009_hak_dokumen.sql" >/dev/null 2>&1 || { echo "009 gagal"; exit 1; }
+docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 < "$root/cloud/010_bpjs_keluarga.sql" >/dev/null 2>&1 || { echo "010 gagal"; exit 1; }
 docker exec e2e-db psql -q -U postgres -c "insert into cuti_staf.pengguna(email) values ('pemilik@uji.local')" >/dev/null
 # data uji lewat terima_sinkron (jalur yang sama dengan sinkron sungguhan)
 docker exec -i e2e-db psql -q -U postgres -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
@@ -84,6 +85,10 @@ select cuti_staf.terima_dokumen('{"dokumen":[
   {"bioku_id":502,"jenis":"F-TSRS","no_karyawan":"S001","nomor_surat":"002/F-TSRS/I/2026","tanggal_surat":"2026-01-08","spk_mulai":"2026-01-01","spk_sampai":"2026-12-31","sewa_dari":"2026-01-01","sewa_sampai":"2026-12-31"},
   {"bioku_id":503,"jenis":"F-KCPK","no_karyawan":"S002","nomor_surat":"003/F-KCPK/III/2026","tanggal_surat":"2026-03-11","tgl_dibuat":"2026-03-11"}]}'::jsonb);
 
+select cuti_staf.terima_bpjs('{"bpjs":[{"no_karyawan":"S001","no_bpjs_tk":"11122233344","no_bpjs_kes":"0001112223334","no_inhealth":"8001234567"},
+  {"no_karyawan":"S002","no_bpjs_kes":"0009998887776"}],
+  "keluarga":[{"id":11,"no_karyawan":"S001","hubungan":"Istri","urutan":1,"nama":"Ina Keluarga","jk":"Perempuan","tgl_lahir":"1991-02-03","no_bpjs_kes":"0001112223335","no_inhealth":"8001234568"},
+  {"id":12,"no_karyawan":"S001","hubungan":"Anak","urutan":2,"nama":"Ali <i>Keluarga</i>","jk":"Laki-Laki","tgl_lahir":"2015-06-07"}]}'::jsonb);
 SQL
 
 docker run -d --name e2e-rest --network $NET \

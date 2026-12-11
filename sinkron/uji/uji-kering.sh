@@ -18,6 +18,7 @@ tolak() { if grep -qF -- "$1" <<<"$out"; then echo "GAGAL: tidak boleh ada '$1'"
 [ "$kode" -eq 0 ] || { echo "GAGAL: exit $kode"; gagal=1; }
 cek 'staf: 3 baris, saldo: 3 baris, periode: 2 baris, riwayat: 3 baris'
 cek 'tipe cuti: 3, perusahaan: 1, penandatangan: 2'
+cek 'bpjs: 3 staf, keluarga: 2 orang'
 cek '"departemen":"Human Resource"'
 cek "\"kunci\":\"$(printf 'KTP:3201000000000001' | md5sum | cut -c1-32)\",\"utuh\":true"
 tolak 'KTP:'
@@ -29,4 +30,7 @@ tolak 'Dodi'
 tolak '3201000000000001'
 tolak '0811'
 tolak 'Jl. Rahasia'
+tolak '3201000000000077'
+tolak 'Desa Rahasia'
+tolak 'Kota Rahasia'
 [ "$gagal" -eq 0 ] && echo "UJI KERING LULUS" || exit 1

@@ -73,6 +73,16 @@ Q_RIWAYAT="select p.id, semua.kunci, p.no_karyawan, p.tgl_pengajuan, p.type_cuti
 Q_TIPE="select kode, nama, jatah_hari, berlaku_untuk, khusus_jk, aktif from tipe_absensi
          where kode in ('CT','CL','CP','CK') or jatah_hari is not null or khusus_jk is not null"
 Q_PT="select kode, nama from perusahaan"
+# Nomor BPJS TK (karyawan.no_jamsostek), BPJS Kesehatan (karyawan.no_bpjs), Mandiri Inhealth (staf_pribadi) + keluarga staf.
+# Nilai tanpa minimal 5 angka (isian "0", "-", dll.) dianggap kosong. No KTP keluarga TIDAK dikirim.
+nomor() { echo "case when regexp_replace(coalesce($1, ''), '[^0-9]', '', 'g') ~ '^[0-9]{5,}\$' then btrim($1) end"; }
+Q_BPJS="select k.no_karyawan, $(nomor k.no_jamsostek) as no_bpjs_tk, $(nomor k.no_bpjs) as no_bpjs_kes,
+               $(nomor p.no_inhealth) as no_inhealth
+          from karyawan k join sk on sk.no_karyawan = k.no_karyawan
+          left join staf_pribadi p on p.no_karyawan = k.no_karyawan"
+Q_KELUARGA="select f.id, f.no_karyawan, f.hubungan, f.urutan, f.nama, f.jk, f.tgl_lahir,
+                   $(nomor f.no_bpjs_kes) as no_bpjs_kes, $(nomor f.no_inhealth) as no_inhealth
+              from staf_keluarga f join sk on sk.no_karyawan = f.no_karyawan"
 Q_TTD="select distinct on (a.perusahaan, a.level_approver) a.perusahaan, a.level_approver as level, k.nama, k.jabatan
          from approver a join karyawan k on k.no_karyawan = a.no_karyawan
         where a.aktif and a.level_approver in ('HR-GA', 'Direktur')
@@ -82,8 +92,10 @@ hitung() { psql_bioku "$W_KUNCI select count(*) from ($1) t"; }
 N_STAF="$(hitung "$Q_STAF")"; N_SALDO="$(hitung "$Q_SALDO")"
 N_PERIODE="$(hitung "$Q_PERIODE")"; N_RIWAYAT="$(hitung "$Q_RIWAYAT")"
 N_TIPE="$(hitung "$Q_TIPE")"; N_PT="$(hitung "$Q_PT")"; N_TTD="$(hitung "$Q_TTD")"
+N_BPJS="$(hitung "$Q_BPJS")"; N_KEL="$(hitung "$Q_KELUARGA")"
 echo "staf: $N_STAF baris, saldo: $N_SALDO baris, periode: $N_PERIODE baris, riwayat: $N_RIWAYAT baris"
 echo "tipe cuti: $N_TIPE, perusahaan: $N_PT, penandatangan: $N_TTD"
+echo "bpjs: $N_BPJS staf, keluarga: $N_KEL orang"
 
 if [ "$KERING" -eq 1 ]; then
   echo "contoh:"
@@ -156,4 +168,16 @@ if [ -n "$salah" ]; then
   echo "GAGAL: jumlah tidak cocok:$salah" >&2
   exit 1
 fi
-echo "OK: staf $N_STAF, saldo $N_SALDO, periode $N_PERIODE, riwayat $N_RIWAYAT, tipe $N_TIPE, perusahaan $N_PT, penandatangan $N_TTD"
+# ---------- BPJS, Inhealth & keluarga (sesudah staf ada di cloud) ----------
+PAKET_BPJS="$(psql_bioku "$W_KUNCI select json_build_object('p', json_build_object('bpjs', $(agg "$Q_BPJS"), 'keluarga', $(agg "$Q_KELUARGA")))")"
+HASIL="$(curl -sS --fail-with-body -X POST "$REST/rpc/terima_bpjs" \
+  "${OTENTIK[@]}" \
+  -H "Content-Type: application/json" \
+  -H "Content-Profile: cuti_staf" \
+  --data-binary @- <<<"$PAKET_BPJS")" || { echo "GAGAL: cloud menolak data BPJS (sudah jalankan migrasi 010?): $HASIL" >&2; exit 1; }
+C_BPJS="$(angka bpjs)"; C_KEL="$(angka keluarga)"
+if [ "${C_BPJS:-x}" != "$N_BPJS" ] || [ "${C_KEL:-x}" != "$N_KEL" ]; then
+  echo "GAGAL: jumlah BPJS/keluarga tidak cocok: bpjs lokal $N_BPJS cloud ${C_BPJS:-?}, keluarga lokal $N_KEL cloud ${C_KEL:-?}" >&2
+  exit 1
+fi
+echo "OK: staf $N_STAF, saldo $N_SALDO, periode $N_PERIODE, riwayat $N_RIWAYAT, tipe $N_TIPE, perusahaan $N_PT, penandatangan $N_TTD, bpjs $N_BPJS, keluarga $N_KEL"

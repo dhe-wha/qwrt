@@ -77,7 +77,7 @@ async function keluar() { if (sb) await sb.auth.signOut(); location.reload(); }
 // =================== data ===================
 const K = window.KartuCuti;
 const DATA = { dokumen: [], staf: [], stafBioku: [], stafMap: new Map(), saldo: new Map(), cuti: [], riwayat: [], periodeBioku: [], periodeWeb: [],
-  tipe: [], tipeMap: new Map(), hak: new Map(), pt: new Map(), ttd: new Map(), ttdJabatan: new Map(), atur: {}, saya: null };
+  tipe: [], tipeMap: new Map(), hak: new Map(), keluarga: new Map(), pt: new Map(), ttd: new Map(), ttdJabatan: new Map(), atur: {}, saya: null };
 
 async function muatData() {
   // semua lewat halaman + urutan tetap: satu permintaan bisa terpotong diam-diam di 1000 baris
@@ -109,6 +109,10 @@ async function muatData() {
   // centang hak dokumen per staf (boleh gagal sebelum migrasi 009: semua dianggap dicentang)
   const { data: hd } = await sb.from('hak_dokumen').select('*');
   DATA.hak = new Map((hd || []).map(r => [r.no_karyawan, r]));
+  // keluarga staf dari Bioku (boleh gagal sebelum migrasi 010)
+  const { data: kl } = await sb.from('keluarga_bioku').select('*').order('no_karyawan').order('urutan').order('id');
+  DATA.keluarga = new Map();
+  (kl || []).forEach(r => { if (!DATA.keluarga.has(r.no_karyawan)) DATA.keluarga.set(r.no_karyawan, []); DATA.keluarga.get(r.no_karyawan).push(r); });
   DATA.stafBioku = rs;
   DATA.staf = L.terapkanStafWeb(rs, sw || []); DATA.stafMap = new Map(DATA.staf.map(s => [s.no_karyawan, s]));
   DATA.saldo = new Map(rv.map(r => [r.no_karyawan, r]));
@@ -323,7 +327,7 @@ const formKosong = () => ({ id: null, no: '', cari: '', tgl_pengajuan: hariIni()
 const UI = {  // keadaan isian yang bertahan saat data dimuat ulang
   form: formKosong(),
   daftar: { cari: '', tahun: String(new Date().getFullYear()), status: 'aktif', sumber: '' },
-  staf: { cari: '', status: 'Aktif', edit: null },
+  staf: { cari: '', status: 'Aktif', edit: null, detail: null },
   setting: { no: '' },
   dokumen: { jenis: 'F-TPCT', cari: '', tahun: '', status: '', edit: null },
   transport: { cari: '', status: 'perlu' },
@@ -678,9 +682,30 @@ function panelEditStaf(no) {
     </form></div>`;
 }
 
+function panelDetailStaf(no) {
+  const s = DATA.stafMap.get(no); if (!s) return '';
+  const kv = (l, v) => `<div class="kv"><span>${l}</span><b>${esc(v || '-')}</b></div>`;
+  const kel = DATA.keluarga.get(no) || [];
+  return `<div class="c wide" id="panelDetail"><div class="hrow"><div><h3>${esc(s.nama)}</h3>
+      <div class="dsub">${esc(s.no_karyawan)} · NIK ${esc(s.nik || '-')} · ${esc(DATA.pt.get(s.perusahaan) || s.perusahaan || '-')}</div></div></div>
+    <div class="detail2">
+      <div>${kv('Departemen', s.departemen)}${kv('Jabatan', s.jabatan)}${kv('Status', s.status)}${kv('Tanggal masuk', L.formatTanggal(s.tgl_join))}
+        ${kv('Atasan 1', s.atasan_1_nama)}${kv('Atasan 2', s.atasan_2_nama)}</div>
+      <div>${kv('No BPJS Ketenagakerjaan', s.no_bpjs_tk)}${kv('No BPJS Kesehatan', s.no_bpjs_kes)}${kv('No Mandiri Inhealth', s.no_inhealth)}</div>
+    </div>
+    <h4 class="sub-h">Keluarga (${kel.length})</h4>
+    ${kel.length ? `<div class="tblwrap"><table class="t"><thead><tr><th>HUBUNGAN</th><th>NAMA</th><th>JK</th><th>TGL LAHIR</th><th>BPJS KESEHATAN</th><th>MANDIRI INHEALTH</th></tr></thead><tbody>
+      ${kel.map(k => `<tr><td>${esc(k.hubungan || '-')}</td><td><b>${esc(k.nama || '-')}</b></td><td>${esc(k.jk || '-')}</td><td>${L.formatTanggal(k.tgl_lahir)}</td>
+        <td>${esc(k.no_bpjs_kes || '-')}</td><td>${esc(k.no_inhealth || '-')}</td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="kosong kecil">Belum ada data keluarga di Bioku.</div>'}
+    <div class="tombol3"><button class="pbtn sek" type="button" data-dedit>${ic('check')}Edit</button>
+      <button class="pbtn sek" type="button" data-dkartu>${ic('file')}Kartu Cuti</button>
+      <button class="pbtn sek" type="button" data-dtutup>Tutup</button></div></div>`;
+}
+
 function halStaf(pg) {
   const u = UI.staf;
-  pg.innerHTML = `<div class="g">${u.edit ? panelEditStaf(u.edit) : ''}<div class="c wide">
+  pg.innerHTML = `<div class="g">${u.edit ? panelEditStaf(u.edit) : u.detail ? panelDetailStaf(u.detail) : ''}<div class="c wide">
     <div class="alat">
       <label class="csearch">${ic('search')}<input id="sCari" placeholder="Cari nama, no karyawan, NIK..." value="${esc(u.cari)}"></label>
       <div class="chips" id="sStatus">${[['Aktif', 'Aktif'], ['lain', 'Tidak aktif'], ['', 'Semua']].map(([v, l]) => `<button data-v="${v}" class="${u.status === v ? 'on' : ''}">${l}</button>`).join('')}</div>
@@ -719,10 +744,20 @@ function halStaf(pg) {
     if (error) { cb.checked = !cb.checked; toast2('Gagal menyimpan centang: ' + error.message); return; }
     if (row) DATA.hak.set(no, row); else DATA.hak.delete(no);
   });
+  const pd = pg.querySelector('#panelDetail');
+  if (pd) pd.addEventListener('click', e => {
+    if (e.target.closest('[data-dtutup]')) { u.detail = null; render(); return; }
+    if (e.target.closest('[data-dedit]')) { u.edit = u.detail; u.detail = null; render(); return; }
+    if (e.target.closest('[data-dkartu]')) {
+      const kd = kartuData(u.detail);
+      if (kd) bukaModal({ judul: 'Kartu Cuti — ' + kd.kry.nama, html: K.kartuHtml(kd, KCTX()), bisaUbah: false });
+    }
+  });
   pg.querySelector('#sTabel').addEventListener('click', e => {
     const tr = e.target.closest('tr[data-no]'); if (!tr) return;
     const no = tr.dataset.no;
-    if (e.target.closest('[data-edit]')) { u.edit = no; render(); pg.closest('.page')?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (!e.target.closest('button, input, label, a')) { u.detail = no; u.edit = null; render(); pg.closest('.page')?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (e.target.closest('[data-edit]')) { u.detail = null; u.edit = no; render(); pg.closest('.page')?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (e.target.closest('[data-kartu]')) {
       const kd = kartuData(no);
       if (kd) bukaModal({ judul: 'Kartu Cuti — ' + kd.kry.nama, html: K.kartuHtml(kd, KCTX()), bisaUbah: false });

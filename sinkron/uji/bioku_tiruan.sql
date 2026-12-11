@@ -75,3 +75,17 @@ insert into nomor_surat values
  (504,'F-TPCT','004/F-TPCT/I/2026','2026-01-03',null,'terpakai','{"nik":"N001"}'),     -- Non Staf: tidak ikut
  (505,'F-TPCT','005/F-TPCT/I/2026','2026-01-04',null,'batal','{"nik":"S001"}'),         -- batal: tidak ikut
  (506,'SK','006/SK/I/2026','2026-01-04',null,'terpakai','{"nik":"S001"}');              -- jenis lain: tidak ikut
+
+-- BPJS, Inhealth & keluarga (sinkron 010). no_ktp keluarga & Non Staf (Dodi) tidak boleh ikut; "0" dianggap kosong.
+alter table karyawan add column no_bpjs text, add column no_jamsostek text;
+update karyawan set no_jamsostek = '11122233344', no_bpjs = '0001112223334' where no_karyawan = 'S001';
+update karyawan set no_jamsostek = '0', no_bpjs = '0009998887776' where no_karyawan = 'S002';
+update karyawan set no_jamsostek = '55566677788' where no_karyawan = 'N001';
+create table staf_pribadi (no_karyawan text primary key, desa text, no_inhealth text);
+insert into staf_pribadi values ('S001', 'Desa Rahasia', '8001234567'), ('N001', null, '8009999999');
+create table staf_keluarga (id bigint primary key, no_karyawan text, hubungan text, urutan int, nama text, no_ktp text, jk text,
+  tempat_lahir text, tgl_lahir date, no_inhealth text, no_bpjs_kes text);
+insert into staf_keluarga values
+ (11, 'S001', 'Istri', 1, 'Ina Keluarga', '3201000000000077', 'Perempuan', 'Kota Rahasia', '1991-02-03', '8001234568', '0001112223335'),
+ (12, 'S001', 'Anak', 2, 'Ali Keluarga', null, 'Laki-Laki', null, '2015-06-07', '-', '0'),
+ (13, 'N001', 'Istri', 1, 'Dewi Keluarga Dodi', null, 'Perempuan', null, null, null, null);

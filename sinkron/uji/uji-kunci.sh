@@ -18,7 +18,7 @@ cat > "$tmp/bin/curl" <<'SH'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >> "$CURL_LOG"; echo "---" >> "$CURL_LOG"
 cat >/dev/null
-echo "{\"tipe_cuti\": 1, \"staf\": 1, \"saldo\": 1, \"perusahaan\": 1, \"penandatangan\": 1, \"periode\": 1, \"riwayat\": ${CLOUD_JUMLAH_RIWAYAT:-1}}"
+echo "{\"tipe_cuti\": 1, \"staf\": 1, \"saldo\": 1, \"perusahaan\": 1, \"penandatangan\": 1, \"periode\": 1, \"riwayat\": ${CLOUD_JUMLAH_RIWAYAT:-1}, \"bpjs\": 1, \"keluarga\": 1}"
 exit 0
 SH
 chmod +x "$tmp/bin/docker" "$tmp/bin/curl"
