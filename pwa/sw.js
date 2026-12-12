@@ -1,8 +1,8 @@
 /* Service worker versi HP. Data selalu dari Supabase (tidak disimpan di sini).
    Berkas tampilan: ambil dari jaringan dulu supaya selalu versi terbaru; cache hanya cadangan saat sinyal hilang. */
-const CACHE = 'cuti-hp-1';
+const CACHE = 'cuti-hp-2';
 const DASAR = ['./', './index.html', './pwa.css', './hp.js', './manifest.webmanifest', './ikon-192.png',
-  '../web/tema.css', '../web/config.js', '../web/cuti-logika.js', '../web/kartu-cuti.js', '../web/app.js', '../web/favicon.svg'];
+  '../web/tema.css', '../web/config.js', '../web/cuti-logika.js', '../web/kartu-cuti.js', '../web/app.js', '../web/xlsx-mini.js', '../web/favicon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(DASAR)).catch(() => {}));
   self.skipWaiting();

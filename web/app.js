@@ -9,6 +9,8 @@ const P = {
   plus:'<path d="M12 5v14M5 12h14"/>',
   refresh:'<path d="M21 4v6h-6"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L21 10"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  grid:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M9 9v12M15 9v12M3 15h18M8 2.5v3M16 2.5v3"/>',
+  download:'<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
   calendar:'<rect x="3" y="4.5" width="18" height="17" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/>',
   power:'<path d="M18.4 6.6a9 9 0 1 1-12.8 0M12 2v10"/>',
   check:'<path d="M5 12.5 10 17 19 7"/>',
@@ -210,6 +212,7 @@ const MENU = [
   { k: 'staf', l: 'Data Staf', i: 'users' },
   { k: 'dokumen', l: 'Monitoring Dokumen', i: 'calendar' },
   { k: 'transport', l: 'Jatuh Tempo Transport', i: 'clock' },
+  { k: 'kehadiran', l: 'Report Kehadiran', i: 'grid' },
   { k: 'setting', l: 'Setting', i: 'gear' },
 ];
 let active = localStorage.getItem('cs.active');
@@ -337,6 +340,7 @@ const UI = {  // keadaan isian yang bertahan saat data dimuat ulang
   setting: { no: '' },
   dokumen: { jenis: 'F-TPCT', cari: '', tahun: '', status: '', edit: null },
   transport: { cari: '', status: 'perlu' },
+  kehadiran: { bulan: hariIni().slice(0, 7), pt: '', cari: '' },
 };
 function formBaru() { UI.form = formKosong(); }
 
@@ -349,7 +353,7 @@ function render(first) {
   const pg = document.createElement('div');
   pg.className = 'page' + (baru && !first ? ' in' : '');
   pagesEl.appendChild(pg);
-  ({ pengajuan: halPengajuan, daftar: halDaftar, staf: halStaf, dokumen: halDokumen, transport: halTransport, setting: halSetting })[active](pg);
+  ({ pengajuan: halPengajuan, daftar: halDaftar, staf: halStaf, dokumen: halDokumen, transport: halTransport, kehadiran: halKehadiran, setting: halSetting })[active](pg);
 }
 
 // ---------- Pengajuan Cuti ----------
@@ -1064,6 +1068,93 @@ function halTransport(pg) {
     Object.assign(UI.dokumen, { jenis: 'F-TPCT', status: '', edit: { ...dokKosong('F-TPCT'), no_karyawan: tr.dataset.no } });
     pilih('dokumen');
   });
+}
+
+// ---------- Report Kehadiran ----------
+const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+function dataKehadiran() {
+  const u = UI.kehadiran;
+  const r = L.laporanKehadiran({ staf: DATA.staf, web: DATA.cuti, bioku: DATA.riwayat, bulan: u.bulan, hari: hariIni() });
+  const k = u.cari.trim().toLowerCase();
+  r.baris = r.baris.filter(b => (!u.pt || b.perusahaan === u.pt) &&
+    (!k || [b.nama, b.nik, b.no_karyawan, b.departemen].some(v => v && String(v).toLowerCase().includes(k))));
+  return r;
+}
+// tahun yang bisa dipilih: dari cuti tertua sampai tahun depan
+function tahunKehadiran() {
+  const th = [...DATA.cuti, ...DATA.riwayat].map(c => Number(String(c.mulai || '').slice(0, 4))).filter(Boolean);
+  const kini = Number(hariIni().slice(0, 4)), awal = Math.max(Math.min(kini, ...th), kini - 15), pilih = Number(UI.kehadiran.bulan.slice(0, 4));
+  const out = []; for (let t = Math.max(kini + 1, pilih); t >= Math.min(awal, pilih); t--) out.push(String(t));
+  return out;
+}
+const namaKode = x => { const n = DATA.tipeMap.get(x)?.nama || ''; return n.toUpperCase().startsWith(x.toUpperCase()) ? n : (n ? `${x} - ${n}` : x); };
+const judulBulan = b => `${NAMA_BULAN[Number(b.slice(5)) - 1]} ${b.slice(0, 4)}`;
+function halKehadiran(pg) {
+  const u = UI.kehadiran;
+  const pts = [...new Set(DATA.staf.map(s => s.perusahaan).filter(Boolean))].sort();
+  pg.innerHTML = `<div class="g"><div class="c wide">
+    <div class="alat">
+      <select id="khBln" aria-label="Bulan">${NAMA_BULAN.map((b, i) => `<option value="${String(i + 1).padStart(2, '0')}"${Number(u.bulan.slice(5)) === i + 1 ? ' selected' : ''}>${b}</option>`).join('')}</select>
+      <select id="khThn" aria-label="Tahun">${tahunKehadiran().map(t => `<option${t === u.bulan.slice(0, 4) ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      <select id="khPt" aria-label="PT"><option value="">Semua PT</option>${pts.map(p => `<option${p === u.pt ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select>
+      <label class="csearch">${ic('search')}<input id="khCari" placeholder="Cari nama, NIK, departemen..." value="${esc(u.cari)}"></label>
+      <button class="pbtn kh-x" type="button" id="khExcel">${ic('download')}Export Excel</button>
+    </div>
+    <div class="dsub">H = hadir (tidak cuti). Kode lain = realisasi cuti dari pengajuan web dan riwayat Bioku yang tidak batal. Kolom hari Minggu berwarna merah; kosong = sebelum tanggal masuk atau belum terjadi.</div>
+    <div id="khIsi"></div></div></div>`;
+  const isi = () => {
+    const r = dataKehadiran();
+    pg.querySelector('#khIsi').innerHTML = r.baris.length ? `<div class="kh-wrap"><table class="kh"><thead><tr>
+        <th class="kh-nama">NAMA</th>${r.hari.map(h => `<th class="${h.minggu ? 'mg' : ''}"><span>${HARI_PENDEK[new Date(h.tgl + 'T00:00:00Z').getUTCDay()]}</span>${h.d}</th>`).join('')}
+        <th class="kh-j">H</th><th class="kh-j">CUTI</th></tr></thead><tbody>
+      ${r.baris.map(b => { const cuti = Object.entries(b.jumlah).filter(([x]) => x !== 'H');
+        return `<tr><td class="kh-nama"><b>${esc(b.nama)}</b><div class="dsub">${esc(b.nik || b.no_karyawan)} · ${esc(b.perusahaan || '-')}</div></td>
+        ${b.sel.map((v, i) => `<td class="${r.hari[i].minggu ? 'mg ' : ''}${v === 'H' ? 'h' : v ? 'ct' : ''}">${esc(v)}</td>`).join('')}
+        <td class="kh-j">${b.jumlah.H || 0}</td><td class="kh-j" title="${esc(cuti.map(([x, n]) => x + ' ' + n).join(', '))}">${cuti.reduce((a, [, n]) => a + n, 0)}${cuti.length ? `<div class="dsub">${esc(cuti.map(([x, n]) => x + ' ' + n).join(', '))}</div>` : ''}</td></tr>`; }).join('')}
+      </tbody></table></div>
+      <div class="dsub">${r.baris.length} staf · ${esc(judulBulan(u.bulan))}${r.kode.length ? ' · kode cuti bulan ini: ' + r.kode.map(x => esc(namaKode(x))).join(', ') : ''}</div>`
+      : '<div class="kosong">Tidak ada staf yang cocok.</div>';
+  };
+  isi();
+  const gantiBulan = () => { u.bulan = `${pg.querySelector('#khThn').value}-${pg.querySelector('#khBln').value}`; isi(); };
+  pg.querySelector('#khBln').addEventListener('change', gantiBulan);
+  pg.querySelector('#khThn').addEventListener('change', gantiBulan);
+  pg.querySelector('#khPt').addEventListener('change', e => { u.pt = e.target.value; isi(); });
+  pg.querySelector('#khCari').addEventListener('input', e => { u.cari = e.target.value; isi(); });
+  pg.querySelector('#khExcel').addEventListener('click', exportKehadiran);
+}
+function exportKehadiran() {
+  const u = UI.kehadiran, r = dataKehadiran(), X = window.XLSX_MINI;
+  if (!X) { toast2('Pembuat Excel belum termuat. Muat ulang halaman.'); return; }
+  if (!r.baris.length) { toast2('Tidak ada data untuk diekspor.'); return; }
+  const G = X.GAYA, nh = r.hari.length, awal = 5;            // kolom tanggal mulai sesudah No, No Karyawan, NIK, Nama, PT, Departemen
+  const kepala = ['No', 'No Karyawan', 'NIK', 'Nama', 'PT', 'Departemen', ...r.hari.map(h => h.d), 'H', ...r.kode, 'Total Cuti'];
+  const sub = ['', '', '', '', '', '', ...r.hari.map(h => HARI_PENDEK[new Date(h.tgl + 'T00:00:00Z').getUTCDay()]), '', ...r.kode.map(() => ''), ''];
+  const baris = [
+    [`Report Kehadiran Staf — ${judulBulan(u.bulan)}${u.pt ? ' — ' + u.pt : ''}`],
+    [`H = hadir; kode lain = realisasi cuti. Dibuat ${L.formatTanggal(hariIni())}.`],
+    kepala, sub,
+    ...r.baris.map((b, i) => [i + 1, b.no_karyawan, b.nik || '', b.nama, b.perusahaan || '', b.departemen || '', ...b.sel,
+      b.jumlah.H || 0, ...r.kode.map(x => b.jumlah[x] || 0), r.kode.reduce((a, x) => a + (b.jumlah[x] || 0), 0)]),
+  ];
+  const mg = c => c > awal && c <= awal + nh && r.hari[c - awal - 1].minggu;
+  const gaya = (ri, ci, v) => {
+    if (ri === 0) return G.judul;
+    if (ri === 1) return 0;
+    if (ri <= 3) return mg(ci) ? G.kepalaMinggu : G.kepala;
+    if (ci > awal && ci <= awal + nh) return v && v !== 'H' ? (mg(ci) ? G.cutiMinggu : G.cuti) : (mg(ci) ? G.minggu : G.biasa);
+    if (ci > awal + nh) return G.tebal;
+    return 0;
+  };
+  const lebar = [5, 15, 11, 28, 7, 22, ...r.hari.map(() => 4.6), 5, ...r.kode.map(() => 5.5), 9];
+  const isi = X.buatXlsx({ nama: judulBulan(u.bulan), baris, lebar, gaya, beku: { baris: 4, kolom: 4 },
+    gabung: [`A1:${X.kolom(kepala.length - 1)}1`, `A2:${X.kolom(kepala.length - 1)}2`] });
+  const url = URL.createObjectURL(new Blob([isi], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = `Report Kehadiran ${u.bulan}${u.pt ? ' ' + u.pt : ''}.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast2('Excel diunduh.');
 }
 
 // ---------- Setting ----------

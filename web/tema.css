@@ -568,3 +568,23 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}
 .kelhead{align-items:center;justify-content:space-between;margin-top:6px}
 .kelhead .sub-h{margin:12px 0 6px}
 .kform{margin:4px 0 12px;padding:12px;border:1px solid var(--line);border-radius:14px}
+
+/* Report Kehadiran */
+.kh-wrap{scrollbar-color:rgba(255,255,255,.25) transparent;overflow:auto;max-height:calc(100vh - 290px);margin-top:10px;border:1px solid var(--line);border-radius:14px}
+.kh{border-collapse:separate;border-spacing:0;font-size:12px;width:max-content;min-width:100%}
+.kh th,.kh td{padding:5px 4px;text-align:center;border-bottom:1px solid var(--line);border-right:1px solid rgba(255,255,255,.04);min-width:30px}
+.kh thead th{position:sticky;top:0;z-index:2;background:#1d1b2b;font-size:11px;color:var(--mut)}
+.kh thead th span{display:block;font-size:9px;font-weight:600;opacity:.8}
+.kh .kh-nama{position:sticky;left:0;z-index:1;text-align:left;min-width:190px;max-width:230px;background:#1a1827}
+.kh thead .kh-nama{z-index:3}
+.kh td.h{color:var(--mut)}
+.kh td.ct{font-weight:800;color:#fde68a;background:rgba(253,230,138,.12)}
+.kh th.mg{color:#fca5a5;background:#3a1f2a}
+.kh td.mg{background:rgba(239,68,68,.14)}
+.kh td.mg.ct{background:rgba(253,230,138,.22)}
+.kh .kh-j{font-weight:700;min-width:44px}
+.kh .kh-j .dsub{font-weight:500;font-size:10px;white-space:nowrap}
+.kh-x{width:auto;padding:0 16px;margin-left:auto}
+.hp .kh-x{margin-left:0;flex:1}
+.hp .kh-wrap{max-height:calc(100vh - 330px)}
+.hp .kh .kh-nama{min-width:130px;max-width:150px}

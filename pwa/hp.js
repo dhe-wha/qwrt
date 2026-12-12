@@ -4,7 +4,7 @@
    - setiap sel tabel diberi label kolomnya (data-l) supaya pwa.css bisa menampilkan baris sebagai kartu
    - service worker untuk pemasangan ke layar utama */
 (() => {
-  const PENDEK = { pengajuan: 'Ajukan', daftar: 'Daftar', staf: 'Staf', dokumen: 'Dokumen', transport: 'Tempo', setting: 'Setting' };
+  const PENDEK = { pengajuan: 'Ajukan', daftar: 'Daftar', staf: 'Staf', dokumen: 'Dokumen', transport: 'Tempo', kehadiran: 'Hadir', setting: 'Setting' };
   const dock = document.getElementById('dock'), pages = document.getElementById('pages');
   const hiasDock = () => dock.querySelectorAll('[data-dock]').forEach(b => {
     if (b.dataset.hp) return;

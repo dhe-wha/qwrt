@@ -234,3 +234,31 @@ test('barisKeluargaWeb: nama wajib; sama dengan Bioku = null; spasi dirapikan', 
   const b = L.barisKeluargaWeb('S1', { hubungan: 'Anak', nama: 'Bayu', tgl_lahir: '' }).row;
   assert.deepEqual([b.bioku_id, b.tgl_lahir], [null, null]);
 });
+
+// ---------- Report Kehadiran ----------
+test('laporanKehadiran: H bila tidak cuti, kode bila cuti, minggu ditandai, batal diabaikan, nomor lama ikut kunci', () => {
+  const staf = [
+    { no_karyawan: 'S1', nama: 'Ani', kunci: 'K1', status: 'Aktif', tgl_join: '2020-01-01', perusahaan: 'BJA' },
+    { no_karyawan: 'N1', nama: 'Ani lama', kunci: 'K1', status: 'Non Aktif', tgl_join: '2015-01-01', perusahaan: 'BJA' },
+    { no_karyawan: 'S2', nama: 'Budi', kunci: 'K2', status: 'Aktif', tgl_join: '2026-11-10', perusahaan: 'BJA' },
+    { no_karyawan: 'S3', nama: 'Cici', kunci: 'K3', status: 'Non Aktif', tgl_join: '2019-01-01', perusahaan: 'BJA' }];
+  const web = [{ no_karyawan: 'S1', type_cuti: 'CT', status: 'dicetak', tanggal_cuti: ['2026-11-02', '2026-11-03'] },
+               { no_karyawan: 'S1', type_cuti: 'CK', status: 'batal', tanggal_cuti: ['2026-11-04'] }];
+  const bioku = [{ no_karyawan: 'N1', kunci: 'K1', kode_tipe: 'P25', status: 'riwayat', mulai: '2026-10-31', sampai: '2026-11-01', tanggal_cuti: [] }];
+  const r = L.laporanKehadiran({ staf, web, bioku, bulan: '2026-11', hari: '2026-11-20' });
+  assert.equal(r.hari.length, 30);
+  assert.equal(r.hari[0].minggu, true);            // 1 Nov 2026 hari Minggu
+  assert.deepEqual(r.baris.map(b => b.nama), ['Ani', 'Budi']);   // Cici tidak aktif & tanpa cuti
+  const ani = r.baris[0];
+  assert.deepEqual(ani.sel.slice(0, 5), ['P25', 'CT', 'CT', 'H', 'H']);
+  assert.equal(ani.sel[20], '');                    // 21 Nov sesudah hari ini
+  assert.deepEqual(ani.jumlah, { P25: 1, CT: 2, H: 17 });
+  const budi = r.baris[1];
+  assert.deepEqual([budi.sel[8], budi.sel[9]], ['', 'H']);   // sebelum / sesudah tanggal masuk
+  assert.deepEqual(r.kode, ['CT', 'P25']);
+});
+test('tanggalAjuan: tanggal_cuti dipakai, cadangan rentang mulai..sampai', () => {
+  assert.deepEqual(L.tanggalAjuan({ tanggal_cuti: ['2026-01-05'] }), ['2026-01-05']);
+  assert.deepEqual(L.tanggalAjuan({ mulai: '2026-01-30', sampai: '2026-02-01' }), ['2026-01-30', '2026-01-31', '2026-02-01']);
+  assert.deepEqual(L.tanggalAjuan({}), []);
+});

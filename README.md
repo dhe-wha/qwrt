@@ -105,6 +105,13 @@ Jalankan sesudah sinkron-staf.sh (staf harus sudah ada di cloud). Aman diulang: 
 perubahan di web. Dokumen berikutnya dicatat di menu Monitoring Dokumen. Status mengikuti tanggal: Dibuat,
 lalu Dikirim (Transport Cuti) / Diajukan (Kompensasi Cuti Panjang, Sewa Rumah) begitu tanggalnya diisi.
 
+## Report Kehadiran
+
+Menu **Report Kehadiran** menampilkan kehadiran staf per bulan: `H` bila tidak cuti, kode cuti (CT, CK, P25, ...) bila cuti.
+Sumbernya realisasi cuti: pengajuan web dan riwayat Bioku yang tidak batal (`tanggal_cuti`, cadangan rentang mulai–sampai);
+riwayat nomor lama ikut ke staf dengan kunci yang sama. Kolom hari Minggu berwarna beda. Tombol **Export Excel** membuat
+berkas `.xlsx` langsung di browser (`web/xlsx-mini.js`, tanpa pustaka luar). Tidak butuh migrasi.
+
 ## Versi HP (PWA)
 
 Buka https://qwrt.dhee.click/pwa/ di Chrome Android → menu ⋮ → **Tambahkan ke layar utama** / **Instal aplikasi**.

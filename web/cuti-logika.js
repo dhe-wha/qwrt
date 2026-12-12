@@ -225,6 +225,62 @@
     return hasil.sort((a, b) => { const x = kunci(a), y = kunci(b);
       return x[0] - y[0] || String(x[1]).localeCompare(String(y[1])) || String(x[2]).localeCompare(String(y[2])); });
   }
+  /* ---------- Report Kehadiran (per bulan) ----------
+     Realisasi = pengajuan web + riwayat Bioku yang tidak batal; tanggal dari tanggal_cuti (cadangan: mulai..sampai).
+     Sel: kode cuti bila cuti, 'H' bila tidak cuti; kosong sebelum tanggal masuk dan sesudah hari ini (kecuali ada cuti).
+     Satu baris per orang (kunci): riwayat nomor lama ikut ke staf dengan kunci yang sama.
+     staf: [{no_karyawan, nama, kunci, status, tgl_join, ...}]; web: pengajuan_cuti; bioku: riwayat_bioku (punya kunci). */
+  const tglTambah = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  function tanggalAjuan(c) {
+    if (Array.isArray(c.tanggal_cuti) && c.tanggal_cuti.length) return c.tanggal_cuti.map(String);
+    if (!c.mulai) return [];
+    const akhir = c.sampai && c.sampai >= c.mulai ? c.sampai : c.mulai, hasil = [];
+    for (let d = c.mulai; d <= akhir && hasil.length < 400; d = tglTambah(d, 1)) hasil.push(d);
+    return hasil;
+  }
+  function laporanKehadiran({ staf, web, bioku, bulan, hari }) {   // bulan 'YYYY-MM', hari = hari ini 'YYYY-MM-DD'
+    const [th, bl] = bulan.split('-').map(Number);
+    const n = new Date(Date.UTC(th, bl, 0)).getUTCDate();
+    const tanggal = Array.from({ length: n }, (_, i) => `${bulan}-${String(i + 1).padStart(2, '0')}`);
+    const hariList = tanggal.map(t => ({ tgl: t, d: Number(t.slice(8)), minggu: new Date(t + 'T00:00:00Z').getUTCDay() === 0 }));
+    const kunciS = s => s.kunci || 'KRY:' + s.no_karyawan;
+    // wakil per orang: staf aktif dulu, lalu tanggal masuk terbaru
+    const orang = new Map();
+    for (const s of staf || []) {
+      const k = kunciS(s), a = orang.get(k);
+      if (!a || (s.status === 'Aktif' && a.status !== 'Aktif') || (s.status === a.status && (s.tgl_join || '') > (a.tgl_join || ''))) orang.set(k, s);
+    }
+    const kunciNo = new Map((staf || []).map(s => [s.no_karyawan, kunciS(s)]));
+    const cuti = new Map();   // kunci → Map(tgl → Set(kode))
+    const catat = (k, c, kode) => {
+      if (!k || !orang.has(k) || c.status === 'batal') return;
+      for (const t of tanggalAjuan(c)) {
+        if (!t.startsWith(bulan)) continue;
+        if (!cuti.has(k)) cuti.set(k, new Map());
+        const m = cuti.get(k); if (!m.has(t)) m.set(t, new Set()); m.get(t).add(kode || '?');
+      }
+    };
+    for (const c of web || []) catat(kunciNo.get(c.no_karyawan), c, c.type_cuti);
+    for (const r of bioku || []) catat(r.kunci || kunciNo.get(r.no_karyawan), r, r.kode_tipe);
+    const kodeDipakai = new Set(), baris = [];
+    for (const [k, s] of orang) {
+      const m = cuti.get(k);
+      const masuk = s.tgl_join || '';
+      // staf tidak aktif hanya tampil bila ada cuti di bulan itu
+      if (s.status !== 'Aktif' && !m) continue;
+      if (masuk && masuk > tanggal[n - 1] && !m) continue;
+      const jumlah = {}, sel = tanggal.map(t => {
+        const kode = m && m.get(t);
+        if (kode) { const v = [...kode].sort().join('/'); [...kode].forEach(x => { jumlah[x] = (jumlah[x] || 0) + 1; kodeDipakai.add(x); }); return v; }
+        if ((masuk && t < masuk) || t > hari) return '';
+        jumlah.H = (jumlah.H || 0) + 1; return 'H';
+      });
+      baris.push({ no_karyawan: s.no_karyawan, nama: s.nama, nik: s.nik, perusahaan: s.perusahaan, departemen: s.departemen, sel, jumlah });
+    }
+    baris.sort((a, b) => String(a.perusahaan || '').localeCompare(String(b.perusahaan || '')) || String(a.nama || '').localeCompare(String(b.nama || '')));
+    return { hari: hariList, baris, kode: [...kodeDipakai].sort() };
+  }
+
   function pilih(r) { return Object.fromEntries(KOLOM_KEL.map(k => [k, r[k] ?? null])); }
   // Baris keluarga_web dari isian form. Mengubah baris Bioku menjadi sama persis = null (hapus penimpa, ikut Bioku).
   function barisKeluargaWeb(no, isian, asliBioku) {
@@ -236,5 +292,5 @@
   }
 
   return { hitungHari, saringStaf, formatTanggal, ambilSemua, gabungPengajuan, saringDaftar, KOLOM_WEB, terapkanStafWeb, penimpaDari,
-    JENIS_DOK, statusDokumen, saringDokumen, ulangTahun, jatuhTempoTransport, HAK_DOK, hakDokumen, barisHak, KOLOM_KEL, gabungKeluarga, barisKeluargaWeb };
+    JENIS_DOK, statusDokumen, saringDokumen, ulangTahun, jatuhTempoTransport, HAK_DOK, hakDokumen, barisHak, KOLOM_KEL, gabungKeluarga, barisKeluargaWeb, tanggalAjuan, laporanKehadiran };
 });
