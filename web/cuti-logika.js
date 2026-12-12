@@ -275,7 +275,7 @@
         if ((masuk && t < masuk) || t > hari) return '';
         jumlah.H = (jumlah.H || 0) + 1; return 'H';
       });
-      baris.push({ no_karyawan: s.no_karyawan, nama: s.nama, nik: s.nik, perusahaan: s.perusahaan, departemen: s.departemen, sel, jumlah });
+      baris.push({ no_karyawan: s.no_karyawan, nama: s.nama, nik: s.nik, perusahaan: s.perusahaan, departemen: s.departemen, jabatan: s.jabatan, sel, jumlah });
     }
     baris.sort((a, b) => String(a.perusahaan || '').localeCompare(String(b.perusahaan || '')) || String(a.nama || '').localeCompare(String(b.nama || '')));
     return { hari: hariList, baris, kode: [...kodeDipakai].sort() };

@@ -1127,14 +1127,14 @@ function exportKehadiran() {
   const u = UI.kehadiran, r = dataKehadiran(), X = window.XLSX_MINI;
   if (!X) { toast2('Pembuat Excel belum termuat. Muat ulang halaman.'); return; }
   if (!r.baris.length) { toast2('Tidak ada data untuk diekspor.'); return; }
-  const G = X.GAYA, nh = r.hari.length, awal = 5;            // kolom tanggal mulai sesudah No, No Karyawan, NIK, Nama, PT, Departemen
-  const kepala = ['No', 'No Karyawan', 'NIK', 'Nama', 'PT', 'Departemen', ...r.hari.map(h => h.d), 'H', ...r.kode, 'Total Cuti'];
-  const sub = ['', '', '', '', '', '', ...r.hari.map(h => HARI_PENDEK[new Date(h.tgl + 'T00:00:00Z').getUTCDay()]), '', ...r.kode.map(() => ''), ''];
+  const G = X.GAYA, nh = r.hari.length, awal = 2;            // kolom tanggal mulai sesudah NIK, Nama, Jabatan
+  const kepala = ['NIK', 'Nama', 'Jabatan', ...r.hari.map(h => h.d), 'H', ...r.kode, 'Total Cuti'];
+  const sub = ['', '', '', ...r.hari.map(h => HARI_PENDEK[new Date(h.tgl + 'T00:00:00Z').getUTCDay()]), '', ...r.kode.map(() => ''), ''];
   const baris = [
     [`Report Kehadiran Staf — ${judulBulan(u.bulan)}${u.pt ? ' — ' + u.pt : ''}`],
     [`H = hadir; kode lain = realisasi cuti. Dibuat ${L.formatTanggal(hariIni())}.`],
     kepala, sub,
-    ...r.baris.map((b, i) => [i + 1, b.no_karyawan, b.nik || '', b.nama, b.perusahaan || '', b.departemen || '', ...b.sel,
+    ...r.baris.map(b => [b.nik || b.no_karyawan, b.nama, b.jabatan || '', ...b.sel,
       b.jumlah.H || 0, ...r.kode.map(x => b.jumlah[x] || 0), r.kode.reduce((a, x) => a + (b.jumlah[x] || 0), 0)]),
   ];
   const mg = c => c > awal && c <= awal + nh && r.hari[c - awal - 1].minggu;
@@ -1146,8 +1146,8 @@ function exportKehadiran() {
     if (ci > awal + nh) return G.tebal;
     return 0;
   };
-  const lebar = [5, 15, 11, 28, 7, 22, ...r.hari.map(() => 4.6), 5, ...r.kode.map(() => 5.5), 9];
-  const isi = X.buatXlsx({ nama: judulBulan(u.bulan), baris, lebar, gaya, beku: { baris: 4, kolom: 4 },
+  const lebar = [12, 28, 24, ...r.hari.map(() => 4.6), 5, ...r.kode.map(() => 5.5), 9];
+  const isi = X.buatXlsx({ nama: judulBulan(u.bulan), baris, lebar, gaya, beku: { baris: 4, kolom: 3 },
     gabung: [`A1:${X.kolom(kepala.length - 1)}1`, `A2:${X.kolom(kepala.length - 1)}2`] });
   const url = URL.createObjectURL(new Blob([isi], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   const a = document.createElement('a');

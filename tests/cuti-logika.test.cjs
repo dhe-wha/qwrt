@@ -256,6 +256,7 @@ test('laporanKehadiran: H bila tidak cuti, kode bila cuti, minggu ditandai, bata
   const budi = r.baris[1];
   assert.deepEqual([budi.sel[8], budi.sel[9]], ['', 'H']);   // sebelum / sesudah tanggal masuk
   assert.deepEqual(r.kode, ['CT', 'P25']);
+  assert.equal('jabatan' in ani, true);
 });
 test('tanggalAjuan: tanggal_cuti dipakai, cadangan rentang mulai..sampai', () => {
   assert.deepEqual(L.tanggalAjuan({ tanggal_cuti: ['2026-01-05'] }), ['2026-01-05']);
