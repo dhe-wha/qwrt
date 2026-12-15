@@ -96,7 +96,7 @@ test('terapkanStafWeb: nilai web menimpa, kolom null ikut Bioku, asli dicatat', 
 test('penimpaDari: hanya yang berbeda dari Bioku disimpan; sama/kosong = ikut Bioku', () => {
   const p = L.penimpaDari(STAF_B[0], { status: 'Aktif', jabatan: ' Kepala ', departemen: '', atasan_1_nama: 'Budi', atasan_2_nama: 'Cici', tgl_join: '2020-01-06' });
   assert.deepEqual(p.row, { no_karyawan: 'S1', status: null, jabatan: 'Kepala', departemen: null, atasan_1_nama: null, atasan_2_nama: 'Cici', tgl_join: null,
-    no_bpjs_tk: null, no_bpjs_kes: null, no_inhealth: null });
+    no_bpjs_tk: null, no_bpjs_kes: null, no_inhealth: null, asal_rekrut: null });
   assert.equal(p.kosong, false);
   assert.equal(L.penimpaDari(STAF_B[0], { status: 'Aktif', jabatan: 'Staff', departemen: 'HR', atasan_1_nama: 'Budi', atasan_2_nama: '', tgl_join: '2020-01-06' }).kosong, true);
 });
@@ -262,4 +262,14 @@ test('tanggalAjuan: tanggal_cuti dipakai, cadangan rentang mulai..sampai', () =>
   assert.deepEqual(L.tanggalAjuan({ tanggal_cuti: ['2026-01-05'] }), ['2026-01-05']);
   assert.deepEqual(L.tanggalAjuan({ mulai: '2026-01-30', sampai: '2026-02-01' }), ['2026-01-30', '2026-01-31', '2026-02-01']);
   assert.deepEqual(L.tanggalAjuan({}), []);
+});
+
+test('asal rekrut: dasar = kabupaten Bioku; hanya yang beda disimpan di staf_web', () => {
+  const b = { no_karyawan: 'S9', nama: 'X', status: 'Aktif', kabupaten: 'Simalungun' };
+  assert.equal(L.terapkanStafWeb([b], [])[0].asal_rekrut, 'Simalungun');
+  assert.equal(L.penimpaDari(b, { status: 'Aktif', asal_rekrut: 'Simalungun' }).kosong, true);
+  const p = L.penimpaDari(b, { status: 'Aktif', asal_rekrut: 'Medan' });
+  assert.equal(p.row.asal_rekrut, 'Medan');
+  const r = L.terapkanStafWeb([b], [p.row])[0];
+  assert.equal(r.asal_rekrut, 'Medan'); assert.deepEqual(r._web, ['asal_rekrut']); assert.equal(r._asli.asal_rekrut, 'Simalungun');
 });

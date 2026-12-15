@@ -98,14 +98,16 @@
   /* ---------- penimpa data staf dari web (tabel staf_web) ----------
      Kolom yang bisa diubah di web; nilai null = ikut Bioku. Sinkron tidak menyentuh penimpa. */
   const KOLOM_WEB = ['status', 'jabatan', 'departemen', 'atasan_1_nama', 'atasan_2_nama', 'tgl_join',
-    'no_bpjs_tk', 'no_bpjs_kes', 'no_inhealth'];
+    'no_bpjs_tk', 'no_bpjs_kes', 'no_inhealth', 'asal_rekrut'];
+  // Nilai Bioku yang ditimpa: asal_rekrut tidak ada di Bioku, dasarnya kabupaten alamat staf.
+  const dasarBioku = (s, k) => k === 'asal_rekrut' ? (s.asal_rekrut ?? s.kabupaten ?? null) : (s[k] ?? null);
   function terapkanStafWeb(staf, penimpa) {
     const peta = new Map((penimpa || []).map(p => [p.no_karyawan, p]));
     return (staf || []).map(s => {
       const p = peta.get(s.no_karyawan);
-      const r = { ...s, _web: [], _asli: {} };
+      const r = { ...s, asal_rekrut: dasarBioku(s, 'asal_rekrut'), _web: [], _asli: {} };
       if (p) for (const k of KOLOM_WEB) {
-        if (p[k] != null && p[k] !== '') { r._asli[k] = s[k] ?? null; r[k] = p[k]; r._web.push(k); }
+        if (p[k] != null && p[k] !== '') { r._asli[k] = dasarBioku(s, k); r[k] = p[k]; r._web.push(k); }
       }
       return r;
     });
@@ -116,7 +118,7 @@
     let kosong = true;
     for (const k of KOLOM_WEB) {
       const v = String(isian[k] ?? '').trim();
-      row[k] = v && v !== String(asli[k] ?? '') ? v : null;
+      row[k] = v && v !== String(dasarBioku(asli, k) ?? '') ? v : null;
       if (row[k] != null) kosong = false;
     }
     return { row, kosong };
@@ -301,6 +303,6 @@
     return { row };
   }
 
-  return { hitungHari, saringStaf, formatTanggal, ambilSemua, gabungPengajuan, saringDaftar, KOLOM_WEB, terapkanStafWeb, penimpaDari,
+  return { hitungHari, saringStaf, formatTanggal, ambilSemua, gabungPengajuan, saringDaftar, KOLOM_WEB, dasarBioku, terapkanStafWeb, penimpaDari,
     JENIS_DOK, statusDokumen, saringDokumen, ulangTahun, jatuhTempoTransport, jatuhTempoDokumen, HAK_DOK, hakDokumen, barisHak, KOLOM_KEL, gabungKeluarga, barisKeluargaWeb, tanggalAjuan, laporanKehadiran };
 });

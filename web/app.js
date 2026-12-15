@@ -671,12 +671,12 @@ function halDaftar(pg) {
 // ---------- Data Staf ----------
 const LABEL_KOLOM = { status: 'Status', jabatan: 'Jabatan', departemen: 'Departemen', atasan_1_nama: 'Atasan 1',
   atasan_2_nama: 'Atasan 2', tgl_join: 'Tanggal masuk',
-  no_bpjs_tk: 'No BPJS Ketenagakerjaan', no_bpjs_kes: 'No BPJS Kesehatan', no_inhealth: 'No Mandiri Inhealth' };
+  no_bpjs_tk: 'No BPJS Ketenagakerjaan', no_bpjs_kes: 'No BPJS Kesehatan', no_inhealth: 'No Mandiri Inhealth', asal_rekrut: 'Asal rekrut' };
 function panelEditStaf(no) {
   const s = DATA.stafMap.get(no), b = DATA.stafBioku.find(x => x.no_karyawan === no);
   if (!s || !b) return '';
   const tampil = (k, v) => k === 'tgl_join' ? L.formatTanggal(v) : (v || '-');
-  const asal = k => `<small class="m">Bioku: ${esc(tampil(k, b[k]))}${s._web.includes(k) ? ' · <b class="webtag">diubah di web</b>' : ''}</small>`;
+  const asal = k => `<small class="m">Bioku: ${esc(tampil(k, L.dasarBioku(b, k)))}${s._web.includes(k) ? ' · <b class="webtag">diubah di web</b>' : ''}</small>`;
   const deps = [...new Set(DATA.stafBioku.map(x => x.departemen).filter(Boolean))].sort();
   const nama = [...new Set(DATA.stafBioku.map(x => x.nama).filter(Boolean))].sort();
   return `<div class="c wide" id="panelEdit"><div class="hrow"><div><h3>Ubah data staf — ${esc(s.nama)}</h3>
@@ -692,6 +692,7 @@ function panelEditStaf(no) {
       <div class="fld2"><label for="eTk">No BPJS Ketenagakerjaan ${asal('no_bpjs_tk')}</label><input id="eTk" inputmode="numeric" value="${esc(s.no_bpjs_tk || '')}"></div>
       <div class="fld2"><label for="eKes">No BPJS Kesehatan ${asal('no_bpjs_kes')}</label><input id="eKes" inputmode="numeric" value="${esc(s.no_bpjs_kes || '')}"></div>
       <div class="fld2"><label for="eInh">No Mandiri Inhealth ${asal('no_inhealth')}</label><input id="eInh" inputmode="numeric" value="${esc(s.no_inhealth || '')}"></div>
+      <div class="fld2"><label for="eAsal">Asal rekrut (Form Transport Cuti) ${asal('asal_rekrut')}</label><input id="eAsal" value="${esc(s.asal_rekrut || '')}"></div>
       <datalist id="lDep">${deps.map(d => `<option value="${esc(d)}">`).join('')}</datalist>
       <datalist id="lNama">${nama.map(d => `<option value="${esc(d)}">`).join('')}</datalist>
       <div class="full"><div class="pesan" id="ePesan"></div><div class="tombol3">
@@ -736,7 +737,7 @@ function panelDetailStaf(no) {
     <div class="detail2">
       <div>${kv('Departemen', s.departemen)}${kv('Jabatan', s.jabatan)}${kv('Status', s.status)}${kv('Tanggal masuk', L.formatTanggal(s.tgl_join))}
         ${kv('Atasan 1', s.atasan_1_nama)}${kv('Atasan 2', s.atasan_2_nama)}</div>
-      <div>${kv('No BPJS Ketenagakerjaan', s.no_bpjs_tk, 'no_bpjs_tk')}${kv('No BPJS Kesehatan', s.no_bpjs_kes, 'no_bpjs_kes')}${kv('No Mandiri Inhealth', s.no_inhealth, 'no_inhealth')}</div>
+      <div>${kv('No BPJS Ketenagakerjaan', s.no_bpjs_tk, 'no_bpjs_tk')}${kv('No BPJS Kesehatan', s.no_bpjs_kes, 'no_bpjs_kes')}${kv('No Mandiri Inhealth', s.no_inhealth, 'no_inhealth')}${kv('Asal rekrut', s.asal_rekrut, 'asal_rekrut')}</div>
     </div>
     <div class="hrow kelhead"><h4 class="sub-h">Keluarga (${kel.length})</h4>${uk ? '' : `<button class="mbtn" type="button" data-ktambah>${ic('plus')}Tambah anggota</button>`}</div>
     ${uk ? formKeluarga(no, uk) : ''}
@@ -880,7 +881,7 @@ function halStaf(pg) {
     const v = id => pg.querySelector(id).value;
     const { row, kosong } = L.penimpaDari(asli, { status: v('#eStatus'), jabatan: v('#eJab'), departemen: v('#eDep'),
       atasan_1_nama: v('#eAt1'), atasan_2_nama: v('#eAt2'), tgl_join: v('#eTgl'),
-      no_bpjs_tk: v('#eTk'), no_bpjs_kes: v('#eKes'), no_inhealth: v('#eInh') });
+      no_bpjs_tk: v('#eTk'), no_bpjs_kes: v('#eKes'), no_inhealth: v('#eInh'), asal_rekrut: v('#eAsal') });
     const q = kosong
       ? sb.from('staf_web').delete().eq('no_karyawan', u.edit)
       : sb.from('staf_web').upsert({ ...row, diubah_pada: new Date().toISOString() }, { onConflict: 'no_karyawan' });
@@ -912,7 +913,7 @@ function panelDokumen(d) {
              + isian('dkSewa1', 'Sewa dari', 'sewa_dari', 'date') + isian('dkSewa2', 'Sewa sampai', 'sewa_sampai', 'date') : ''}
       ${isian('dkTrans', 'Transportasi', 'transportasi', 'text', 'list="lTrans"')}
       ${isian('dkInap', 'Penginapan', 'penginapan', 'text', 'list="lInap"')}
-      ${tpct ? isian('dkAsal', 'Asal rekrut (kosong = kabupaten staf dari Bioku)', 'asal_rekrut') : ''}
+      ${tpct ? isian('dkAsal', 'Asal rekrut khusus dokumen ini (kosong = asal rekrut di Data Staf)', 'asal_rekrut') : ''}
       <datalist id="lTrans"><option value="Darat"><option value="Laut"><option value="Udara"></datalist>
       <datalist id="lInap"><option value="Ya"><option value="Tidak"></datalist>
       <div class="fld2 full"><label for="dkKet">Keterangan</label><input id="dkKet" value="${esc(d.keterangan || '')}"></div>

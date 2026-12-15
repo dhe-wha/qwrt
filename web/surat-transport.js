@@ -45,12 +45,12 @@
   }
 
   /** Status keluarga dari data keluarga (status_pajak Bioku kosong untuk hampir semua staf):
-   *  ada istri/suami = K, tidak ada = TK, ditambah jumlah anak. Contoh: K/2, TK/0. */
+   *  ada istri/suami = K, tidak ada = TK, ditambah jumlah anak paling banyak 3 (format form lama: K1, K3, TK0). */
   function statusDariKeluarga(keluarga) {
     const kel = (keluarga || []).filter(k => k && String(k.nama || '').trim());
     const hub = k => String(k.hubungan || '').trim().toLowerCase();
     const kawin = kel.some(k => hub(k) === 'istri' || hub(k) === 'suami');
-    return (kawin ? 'K' : 'TK') + '/' + kel.filter(k => hub(k) === 'anak').length;
+    return (kawin ? 'K' : 'TK') + Math.min(3, kel.filter(k => hub(k) === 'anak').length);
   }
 
   /** Isian form dari data web.
@@ -65,7 +65,7 @@
       nomor: d.nomor_surat || '', tanggal: tglPanjang(tanggal),
       nama: s.nama || '', bagian: s.departemen || s.bagian_nama || '', jabatan: s.jabatan || '',
       statusKeluarga: String(s.status_pajak || '').trim() || statusDariKeluarga(keluarga), tglMasuk: tglPanjang(s.tgl_join),
-      asalRekrut: d.asal_rekrut || s.kabupaten || '',
+      asalRekrut: d.asal_rekrut || s.asal_rekrut || s.kabupaten || '',
       jatuhTempo: tglPanjang(L.jatuhTempoDokumen(s.tgl_join, tanggal)),
       keluarga: barisKeluarga(keluarga, s.jk).map(k => ({ status: k.hubungan || '', nama: k.nama || '',
         lahir: tglPanjang(k.tgl_lahir), usia: k.nama ? usia(k.tgl_lahir, tanggal) : '' })),

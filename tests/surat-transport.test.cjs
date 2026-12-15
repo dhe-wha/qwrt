@@ -59,12 +59,19 @@ test('html: nama di-escape, isian kosong ditandai', () => {
 });
 test('PT tak dikenal jatuh ke kop BJA', () => assert.equal(Kop.kelasPt('XYZ'), 'pt-bja'));
 
-test('status keluarga dari data keluarga bila status_pajak Bioku kosong', () => {
-  assert.equal(T.statusDariKeluarga([{ hubungan: 'Istri', nama: 'I' }, { hubungan: 'Anak', nama: 'A' }, { hubungan: 'anak', nama: 'B' }]), 'K/2');
-  assert.equal(T.statusDariKeluarga([{ hubungan: 'Suami', nama: 'S' }]), 'K/0');
-  assert.equal(T.statusDariKeluarga([]), 'TK/0');
-  assert.equal(T.statusDariKeluarga([{ hubungan: 'Anak', nama: '' }]), 'TK/0');
+test('status keluarga dari data keluarga bila status_pajak Bioku kosong (format form lama)', () => {
+  assert.equal(T.statusDariKeluarga([{ hubungan: 'Istri', nama: 'I' }, { hubungan: 'Anak', nama: 'A' }, { hubungan: 'anak', nama: 'B' }]), 'K2');
+  assert.equal(T.statusDariKeluarga([{ hubungan: 'Suami', nama: 'S' }]), 'K0');
+  assert.equal(T.statusDariKeluarga([]), 'TK0');
+  assert.equal(T.statusDariKeluarga([{ hubungan: 'Anak', nama: '' }]), 'TK0');
+  assert.equal(T.statusDariKeluarga([{ hubungan: 'Istri', nama: 'I' }, ...[1, 2, 3, 4].map(i => ({ hubungan: 'Anak', nama: 'A' + i }))]), 'K3');
   const n = s => T.nilaiTransport({ dok: { tanggal_surat: '2026-11-25' }, staf: { status_pajak: s, tgl_join: '2023-12-11' },
     keluarga: [{ hubungan: 'Istri', nama: 'I' }], ttd: {} }).statusKeluarga;
-  assert.equal(n(''), 'K/0'); assert.equal(n(null), 'K/0'); assert.equal(n('K/3'), 'K/3');
+  assert.equal(n(''), 'K0'); assert.equal(n(null), 'K0'); assert.equal(n('K3'), 'K3');
+});
+test('asal rekrut: dokumen > staf (Data Staf) > kabupaten', () => {
+  const a = (dok, staf) => T.nilaiTransport({ dok: { tanggal_surat: '2026-11-25', ...dok }, staf, keluarga: [], ttd: {} }).asalRekrut;
+  assert.equal(a({ asal_rekrut: 'Jakarta' }, { asal_rekrut: 'Medan', kabupaten: 'Simalungun' }), 'Jakarta');
+  assert.equal(a({}, { asal_rekrut: 'Medan', kabupaten: 'Simalungun' }), 'Medan');
+  assert.equal(a({}, { kabupaten: 'Simalungun' }), 'Simalungun');
 });
