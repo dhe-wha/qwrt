@@ -191,6 +191,16 @@
     });
   }
 
+  /** Jatuh tempo cuti yang ditutup satu dokumen F-TPCT bertanggal `tgl`: ulang tahun masa kerja ke-n yang jendelanya
+      [ultah ke-n − 90 hari, ultah ke-(n+1) − 90 hari) memuat tgl, dikurangi sehari (masuk 11 Des 2023 → 10 Des 2026). */
+  function jatuhTempoDokumen(join, tgl) {
+    if (!join || !tgl) return null;
+    const awal = n => tambahHari(ulangTahun(join, n), -AWAL_HARI);
+    let n = 1;
+    while (String(tgl).slice(0, 10) >= awal(n + 1)) n++;
+    return tambahHari(ulangTahun(join, n), -1);
+  }
+
   /* ---------- Hak dokumen per staf (hak_dokumen) ----------
      Tanpa baris = semua dicentang. Baris disimpan hanya bila ada yang tidak dicentang. */
   const HAK_DOK = [['tr_ct', 'Tr_CT', 'Transport Cuti'], ['ct_5thn', 'CT_5Thn', 'Kompensasi Cuti 5 Tahun'], ['sewa', 'Sewa', 'Sewa Rumah']];
@@ -292,5 +302,5 @@
   }
 
   return { hitungHari, saringStaf, formatTanggal, ambilSemua, gabungPengajuan, saringDaftar, KOLOM_WEB, terapkanStafWeb, penimpaDari,
-    JENIS_DOK, statusDokumen, saringDokumen, ulangTahun, jatuhTempoTransport, HAK_DOK, hakDokumen, barisHak, KOLOM_KEL, gabungKeluarga, barisKeluargaWeb, tanggalAjuan, laporanKehadiran };
+    JENIS_DOK, statusDokumen, saringDokumen, ulangTahun, jatuhTempoTransport, jatuhTempoDokumen, HAK_DOK, hakDokumen, barisHak, KOLOM_KEL, gabungKeluarga, barisKeluargaWeb, tanggalAjuan, laporanKehadiran };
 });

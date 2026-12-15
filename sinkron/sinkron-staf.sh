@@ -10,7 +10,7 @@
 #  - staf, saldo_bioku, tipe_cuti di-upsert (staf yang keluar hanya berubah status)
 #  - periode_bioku, riwayat_bioku, perusahaan, penandatangan DIGANTI isinya (salinan murni)
 #  - data web (pengajuan_cuti, periode_web, pengaturan) tidak disentuh
-# Kolom pribadi TIDAK dikirim: no_ktp, telp, alamat, rekening, BPJS, npwp, no_kk; kunci identitas
+# Kolom pribadi TIDAK dikirim: no_ktp, telp, alamat (hanya kabupaten, untuk Asal Rekrut), rekening, BPJS, npwp, no_kk; kunci identitas
 # (berisi nomor KTP) hanya dikirim sebagai md5.
 # Kunci dibaca dari ~/.config/cuti-staf/env (izin 600), tidak pernah dari repo.
 # =============================================================
@@ -76,8 +76,9 @@ Q_PT="select kode, nama from perusahaan"
 # Nomor BPJS TK (karyawan.no_jamsostek), BPJS Kesehatan (karyawan.no_bpjs), Mandiri Inhealth (staf_pribadi) + keluarga staf.
 # Nilai tanpa minimal 5 angka (isian "0", "-", dll.) dianggap kosong. No KTP keluarga TIDAK dikirim.
 nomor() { echo "case when regexp_replace(coalesce($1, ''), '[^0-9]', '', 'g') ~ '^[0-9]{5,}\$' then btrim($1) end"; }
+# status_pajak (M0..M3/S0) & kabupaten dipakai Form Transport Cuti (migrasi 013); cloud sebelum 013 mengabaikannya.
 Q_BPJS="select k.no_karyawan, $(nomor k.no_jamsostek) as no_bpjs_tk, $(nomor k.no_bpjs) as no_bpjs_kes,
-               $(nomor p.no_inhealth) as no_inhealth
+               $(nomor p.no_inhealth) as no_inhealth, k.status_pajak, p.kabupaten
           from karyawan k join sk on sk.no_karyawan = k.no_karyawan
           left join staf_pribadi p on p.no_karyawan = k.no_karyawan"
 Q_KELUARGA="select f.id, f.no_karyawan, f.hubungan, f.urutan, f.nama, f.jk, f.tgl_lahir,

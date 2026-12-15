@@ -40,6 +40,14 @@ jalan "009 hak_dokumen" $M $root/cloud/005_form_kartu_setting.sql $root/cloud/00
 jalan "010 bpjs & keluarga" $M $root/cloud/005_form_kartu_setting.sql $root/cloud/006_nama_kartu.sql $root/cloud/007_staf_web.sql $root/cloud/008_dokumen_staf.sql $root/cloud/009_hak_dokumen.sql $root/cloud/010_bpjs_keluarga.sql $root/tests/sql/uji_010.sql || gagal=1
 jalan "011 staf_web bpjs" $M $root/cloud/005_form_kartu_setting.sql $root/cloud/006_nama_kartu.sql $root/cloud/007_staf_web.sql $root/cloud/008_dokumen_staf.sql $root/cloud/009_hak_dokumen.sql $root/cloud/010_bpjs_keluarga.sql $root/cloud/011_staf_web_bpjs.sql $root/tests/sql/uji_011.sql || gagal=1
 jalan "012 keluarga_web" $M $root/cloud/005_form_kartu_setting.sql $root/cloud/006_nama_kartu.sql $root/cloud/007_staf_web.sql $root/cloud/008_dokumen_staf.sql $root/cloud/009_hak_dokumen.sql $root/cloud/010_bpjs_keluarga.sql $root/cloud/011_staf_web_bpjs.sql $root/cloud/012_keluarga_web.sql $root/tests/sql/uji_012.sql || gagal=1
+S013="$root/cloud/005_form_kartu_setting.sql $root/cloud/006_nama_kartu.sql $root/cloud/007_staf_web.sql $root/cloud/008_dokumen_staf.sql $root/cloud/009_hak_dokumen.sql $root/cloud/010_bpjs_keluarga.sql $root/cloud/011_staf_web_bpjs.sql $root/cloud/012_keluarga_web.sql $root/cloud/013_form_transport.sql"
+jalan "013 form transport" $M $S013 $root/tests/sql/uji_013.sql || gagal=1
+# gerbang 013: dijalankan ulang harus ditolak
+db_baru
+for f in $M $S013; do docker exec -i $C psql -q -U postgres -v ON_ERROR_STOP=1 < "$f" >/dev/null 2>&1; done
+o=$(docker exec -i $C psql -U postgres -v ON_ERROR_STOP=1 < $root/cloud/013_form_transport.sql 2>&1)
+docker rm -f $C >/dev/null
+grep -q '013 sudah pernah dijalankan' <<<"$o" && echo "LULUS [gerbang 013 ulang]" || { echo "GAGAL [gerbang 013 ulang]"; gagal=1; }
 jalan "migrasi web lama" $M $root/tests/sql/isi_web_lama.sql $root/cloud/005_form_kartu_setting.sql $root/tests/sql/cek_web_lama.sql || gagal=1
 # gerbang: harus ditolak
 db_baru

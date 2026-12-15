@@ -78,6 +78,7 @@ async function keluar() { if (sb) await sb.auth.signOut(); location.reload(); }
 
 // =================== data ===================
 const K = window.KartuCuti;
+const T = window.SuratTransport;
 const DATA = { dokumen: [], staf: [], stafBioku: [], stafMap: new Map(), saldo: new Map(), cuti: [], riwayat: [], periodeBioku: [], periodeWeb: [],
   tipe: [], tipeMap: new Map(), hak: new Map(), keluarga: new Map(), kelHapus: new Map(), pt: new Map(), ttd: new Map(), ttdJabatan: new Map(), atur: {}, saya: null };
 
@@ -418,7 +419,11 @@ function bukaCetak(html) {           // dipanggil langsung dari klik, tanpa awai
   const w = window.open('', '_blank');
   if (!w) { toast2('Peramban memblokir jendela cetak. Izinkan pop-up untuk situs ini, lalu tekan Print lagi.'); return false; }
   w.document.open(); w.document.write(html); w.document.close();
-  w.focus(); w.print();
+  // kop surat berlogo: tunggu gambarnya siap, kalau tidak logo bisa hilang dari kertas
+  const belum = [...w.document.images].filter(i => !i.complete);
+  const cetak = () => { w.focus(); w.print(); };
+  if (!belum.length) cetak();
+  else Promise.all(belum.map(i => new Promise(ok => { i.onload = i.onerror = ok; }))).then(cetak);
   return true;
 }
 /* Print dari popup Lihat (Daftar Pengajuan): cetak ulang apa adanya. Pengajuan web yang masih draft naik ke 'dicetak'. */
@@ -888,9 +893,9 @@ function halStaf(pg) {
 
 // ---------- Monitoring Dokumen ----------
 const dokKosong = jenis => ({ id: null, jenis, no_karyawan: '', nomor_surat: '', tanggal_surat: '', keterangan: '', tgl_dibuat: hariIni(),
-  tgl_kirim: '', transportasi: '', penginapan: '', spk_mulai: '', spk_sampai: '', sewa_dari: '', sewa_sampai: '' });
+  tgl_kirim: '', transportasi: '', penginapan: '', asal_rekrut: '', spk_mulai: '', spk_sampai: '', sewa_dari: '', sewa_sampai: '' });
 function panelDokumen(d) {
-  const J = L.JENIS_DOK[d.jenis], sewa = d.jenis === 'F-TSRS';
+  const J = L.JENIS_DOK[d.jenis], sewa = d.jenis === 'F-TSRS', tpct = d.jenis === 'F-TPCT';
   const opsi = DATA.staf.slice().sort((a, b) => a.nama.localeCompare(b.nama)).filter(s => s.status === 'Aktif' || s.no_karyawan === d.no_karyawan);
   const isian = (id, label, k, tipe = 'text', extra = '') =>
     `<div class="fld2"><label for="${id}">${label}</label><input id="${id}" type="${tipe}" value="${esc(d[k] || '')}" ${extra}></div>`;
@@ -907,6 +912,7 @@ function panelDokumen(d) {
              + isian('dkSewa1', 'Sewa dari', 'sewa_dari', 'date') + isian('dkSewa2', 'Sewa sampai', 'sewa_sampai', 'date') : ''}
       ${isian('dkTrans', 'Transportasi', 'transportasi', 'text', 'list="lTrans"')}
       ${isian('dkInap', 'Penginapan', 'penginapan', 'text', 'list="lInap"')}
+      ${tpct ? isian('dkAsal', 'Asal rekrut (kosong = kabupaten staf dari Bioku)', 'asal_rekrut') : ''}
       <datalist id="lTrans"><option value="Darat"><option value="Laut"><option value="Udara"></datalist>
       <datalist id="lInap"><option value="Ya"><option value="Tidak"></datalist>
       <div class="fld2 full"><label for="dkKet">Keterangan</label><input id="dkKet" value="${esc(d.keterangan || '')}"></div>
@@ -950,7 +956,7 @@ function halDokumen(pg) {
         <td>${esc(d.transportasi || '-')}</td><td>${esc(d.penginapan || '-')}</td>
         <td><span class="st ${st === 'Dibuat' ? 'warn' : 'ok'}">${st}</span></td>
         <td class="wrap m">${esc(d.keterangan || '')}</td>
-        <td class="aksi"><button class="mbtn" data-edit>Edit</button> <button class="mbtn bad" data-hapus>Hapus</button></td></tr>`; }).join('')}
+        <td class="aksi">${d.jenis === 'F-TPCT' ? '<button class="mbtn" data-print>Print</button> ' : ''}<button class="mbtn" data-edit>Edit</button> <button class="mbtn bad" data-hapus>Hapus</button></td></tr>`; }).join('')}
       </tbody></table>` : `<div class="kosong">Belum ada ${esc(J.nama)} yang cocok dengan saringan.</div>`;
   };
   isi();
@@ -969,6 +975,11 @@ function halDokumen(pg) {
   pg.querySelector('#dkTabel').addEventListener('click', async e => {
     const tr = e.target.closest('tr[data-id]'); if (!tr) return;
     const id = Number(tr.dataset.id), td = tr.querySelector('td.aksi');
+    if (e.target.closest('[data-print]')) {
+      const d = DATA.dokumen.find(x => x.id === id), html = formTransport(d);
+      bukaModal({ judul: 'Form Transport Cuti — ' + (DATA.stafMap.get(d.no_karyawan)?.nama || d.no_karyawan), html, cetak: { html } });
+      return;
+    }
     if (e.target.closest('[data-edit]')) {
       const d = DATA.dokumen.find(x => x.id === id);
       u.edit = { ...dokKosong(d.jenis), ...Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v ?? ''])) };
@@ -997,6 +1008,7 @@ function halDokumen(pg) {
     const row = { jenis: d.jenis, no_karyawan: v('#dkStaf'), nomor_surat: v('#dkNomor') || null, tanggal_surat: v('#dkTglSurat') || null,
       tgl_dibuat: v('#dkDibuat') || null, tgl_kirim: v('#dkKirim') || null, transportasi: v('#dkTrans') || null,
       penginapan: v('#dkInap') || null, keterangan: v('#dkKet') || null };
+    if (d.jenis === 'F-TPCT') row.asal_rekrut = v('#dkAsal') || null;
     if (d.jenis === 'F-TSRS') Object.assign(row, { spk_mulai: v('#dkSpk1') || null, spk_sampai: v('#dkSpk2') || null,
       sewa_dari: v('#dkSewa1') || null, sewa_sampai: v('#dkSewa2') || null });
     const salah = !row.no_karyawan ? 'Pilih staf.'
@@ -1012,6 +1024,22 @@ function halDokumen(pg) {
     u.edit = null;
     await muatData();
   });
+}
+
+/* Form Permohonan Transport Cuti (F-TPCT) dari satu baris dokumen. Kop = PT staf terdaftar.
+   Diperiksa = Atasan 1 staf (jabatan dari Data Staf), Disetujui = Direktur PT; Head Office: Diperiksa = approver HR-GA PT,
+   Disetujui = HR Dept Head dari Setting. */
+function formTransport(d) {
+  const s = DATA.stafMap.get(d.no_karyawan) || { no_karyawan: d.no_karyawan };
+  const a = DATA.atur, pt = s.perusahaan;
+  const samaNama = x => String(x.nama || '').trim().toLowerCase() === String(s.atasan_1_nama || '').trim().toLowerCase();
+  const atasan = s.atasan_1_nama ? (DATA.staf.find(x => samaNama(x) && x.status === 'Aktif') || DATA.staf.find(samaNama)) : null;
+  return T.htmlTransport(T.nilaiTransport({ dok: d, staf: s, keluarga: DATA.keluarga.get(d.no_karyawan) || [], ttd: {
+    atasan: { nama: s.atasan_1_nama || '', jabatan: atasan?.jabatan || '' },
+    direktur: { nama: DATA.ttd.get(pt + '|Direktur') || '', jabatan: 'Direktur' },
+    hrga: { nama: DATA.ttd.get(pt + '|HR-GA') || '', jabatan: DATA.ttdJabatan.get(pt + '|HR-GA') || '' },
+    hrHead: { nama: a.tpct_hr_head_nama || '', jabatan: a.tpct_hr_head_jabatan || '' },
+  } }));
 }
 
 // ---------- Jatuh Tempo Transport Cuti ----------
@@ -1205,6 +1233,12 @@ function halSetting(pg) {
         <div class="fld2"><label for="atPJ">Diperiksa — jabatan</label><input id="atPJ" value="${esc(a.kartu_diperiksa_jabatan || '')}" placeholder="${esc(kb.diperiksa.jabatan || '(belum ada di Bioku)')}"></div>
         <div class="full"><button class="pbtn" type="submit">${ic('check')}Simpan</button></div>
       </form></div>
+    <div class="c wide"><div class="hrow"><div><h3>Form Transport Cuti</h3><div class="dsub">Penanda tangan "Disetujui" di bagian Persetujuan Head Office (tidak ada di data Bioku). Kop mengikuti PT staf; Diperiksa = Atasan 1 staf, Disetujui = Direktur PT, Askep HRGA = approver HR-GA PT dari Bioku.</div></div></div>
+      <form id="tpForm" class="frm" autocomplete="off" style="margin-top:6px">
+        <div class="fld2"><label for="tpHN">HR Dept Head — nama</label><input id="tpHN" value="${esc(a.tpct_hr_head_nama || '')}"></div>
+        <div class="fld2"><label for="tpHJ">HR Dept Head — jabatan</label><input id="tpHJ" value="${esc(a.tpct_hr_head_jabatan || '')}" placeholder="HR Dept Head"></div>
+        <div class="full"><button class="pbtn" type="submit">${ic('check')}Simpan</button></div>
+      </form></div>
   </div>`;
 
   pg.querySelector('#stStaf').addEventListener('change', e => { u.no = e.target.value; render(); });
@@ -1246,6 +1280,17 @@ function halSetting(pg) {
       if (error) { toast2('Gagal menyimpan: ' + error.message); return; }
     }
     toast2('Kaki kartu cuti tersimpan.');
+    await muatData();
+  });
+  pg.querySelector('#tpForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const isian = { tpct_hr_head_nama: '#tpHN', tpct_hr_head_jabatan: '#tpHJ' };
+    for (const [kunciAtur, sel] of Object.entries(isian)) {
+      if (!(kunciAtur in DATA.atur)) { toast2('Jalankan migrasi 013 dulu.'); return; }
+      const { error } = await sb.from('pengaturan').update({ nilai: pg.querySelector(sel).value.trim() }).eq('kunci', kunciAtur);
+      if (error) { toast2('Gagal menyimpan: ' + error.message); return; }
+    }
+    toast2('Penanda tangan Form Transport Cuti tersimpan.');
     await muatData();
   });
 }
