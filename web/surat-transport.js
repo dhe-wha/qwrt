@@ -44,6 +44,15 @@
     return rows;
   }
 
+  /** Status keluarga dari data keluarga (status_pajak Bioku kosong untuk hampir semua staf):
+   *  ada istri/suami = K, tidak ada = TK, ditambah jumlah anak. Contoh: K/2, TK/0. */
+  function statusDariKeluarga(keluarga) {
+    const kel = (keluarga || []).filter(k => k && String(k.nama || '').trim());
+    const hub = k => String(k.hubungan || '').trim().toLowerCase();
+    const kawin = kel.some(k => hub(k) === 'istri' || hub(k) === 'suami');
+    return (kawin ? 'K' : 'TK') + '/' + kel.filter(k => hub(k) === 'anak').length;
+  }
+
   /** Isian form dari data web.
       dok: baris dokumen_staf; staf: baris staf (sudah ditimpa staf_web); keluarga: hasil gabungKeluarga;
       ttd: { atasan: {nama, jabatan}, direktur, hrga, hrHead } — nama & jabatan penanda tangan. */
@@ -55,7 +64,7 @@
       pt, kota: KOTA[pt] || KOTA.BJA,
       nomor: d.nomor_surat || '', tanggal: tglPanjang(tanggal),
       nama: s.nama || '', bagian: s.departemen || s.bagian_nama || '', jabatan: s.jabatan || '',
-      statusKeluarga: s.status_pajak || '', tglMasuk: tglPanjang(s.tgl_join),
+      statusKeluarga: String(s.status_pajak || '').trim() || statusDariKeluarga(keluarga), tglMasuk: tglPanjang(s.tgl_join),
       asalRekrut: d.asal_rekrut || s.kabupaten || '',
       jatuhTempo: tglPanjang(L.jatuhTempoDokumen(s.tgl_join, tanggal)),
       keluarga: barisKeluarga(keluarga, s.jk).map(k => ({ status: k.hubungan || '', nama: k.nama || '',
@@ -136,5 +145,5 @@
     return Kop.suratA4({ kodePt: n.pt, judul: `${n.nomor || 'F-TPCT'} - Permohonan Transport Cuti - ${n.nama}`, isi: badan, css: CSS });
   }
 
-  return { KOTA, tglPanjang, usia, barisKeluarga, nilaiTransport, htmlTransport };
+  return { KOTA, tglPanjang, usia, barisKeluarga, statusDariKeluarga, nilaiTransport, htmlTransport };
 });
