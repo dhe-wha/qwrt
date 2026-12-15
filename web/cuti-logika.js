@@ -98,14 +98,25 @@
   /* ---------- penimpa data staf dari web (tabel staf_web) ----------
      Kolom yang bisa diubah di web; nilai null = ikut Bioku. Sinkron tidak menyentuh penimpa. */
   const KOLOM_WEB = ['status', 'jabatan', 'departemen', 'atasan_1_nama', 'atasan_2_nama', 'tgl_join',
-    'no_bpjs_tk', 'no_bpjs_kes', 'no_inhealth', 'asal_rekrut'];
-  // Nilai Bioku yang ditimpa: asal_rekrut tidak ada di Bioku, dasarnya kabupaten alamat staf.
-  const dasarBioku = (s, k) => k === 'asal_rekrut' ? (s.asal_rekrut ?? s.kabupaten ?? null) : (s[k] ?? null);
+    'no_bpjs_tk', 'no_bpjs_kes', 'no_inhealth', 'asal_rekrut', 'status_keluarga'];
+  // Status pajak Bioku/ERP (M2, S0, K/1, TK/0) ke format form transport: K0–K3, TK (tanpa anak), TK1–TK3.
+  function statusKeluargaPajak(v) {
+    const t = String(v ?? '').trim().toUpperCase().replace(/\s+/g, '');
+    if (!t) return null;
+    const m = t.match(/^(M|K|S|TK|T)\/?(\d)$/);
+    if (!m) return String(v).trim();
+    const n = Math.min(3, Number(m[2]));
+    return m[1] === 'M' || m[1] === 'K' ? 'K' + n : (n ? 'TK' + n : 'TK');
+  }
+  // Nilai Bioku yang ditimpa: asal_rekrut & status_keluarga tidak ada di Bioku; dasarnya kabupaten alamat & status pajak.
+  const dasarBioku = (s, k) => k === 'asal_rekrut' ? (s.asal_rekrut ?? s.kabupaten ?? null)
+    : k === 'status_keluarga' ? (s.status_keluarga ?? statusKeluargaPajak(s.status_pajak))
+    : (s[k] ?? null);
   function terapkanStafWeb(staf, penimpa) {
     const peta = new Map((penimpa || []).map(p => [p.no_karyawan, p]));
     return (staf || []).map(s => {
       const p = peta.get(s.no_karyawan);
-      const r = { ...s, asal_rekrut: dasarBioku(s, 'asal_rekrut'), _web: [], _asli: {} };
+      const r = { ...s, asal_rekrut: dasarBioku(s, 'asal_rekrut'), status_keluarga: dasarBioku(s, 'status_keluarga'), _web: [], _asli: {} };
       if (p) for (const k of KOLOM_WEB) {
         if (p[k] != null && p[k] !== '') { r._asli[k] = dasarBioku(s, k); r[k] = p[k]; r._web.push(k); }
       }
@@ -303,6 +314,6 @@
     return { row };
   }
 
-  return { hitungHari, saringStaf, formatTanggal, ambilSemua, gabungPengajuan, saringDaftar, KOLOM_WEB, dasarBioku, terapkanStafWeb, penimpaDari,
+  return { hitungHari, saringStaf, formatTanggal, ambilSemua, gabungPengajuan, saringDaftar, KOLOM_WEB, dasarBioku, statusKeluargaPajak, terapkanStafWeb, penimpaDari,
     JENIS_DOK, statusDokumen, saringDokumen, ulangTahun, jatuhTempoTransport, jatuhTempoDokumen, HAK_DOK, hakDokumen, barisHak, KOLOM_KEL, gabungKeluarga, barisKeluargaWeb, tanggalAjuan, laporanKehadiran };
 });

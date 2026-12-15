@@ -55,6 +55,13 @@ for f in $M $S013 $root/cloud/014_asal_rekrut_staf.sql; do docker exec -i $C psq
 o=$(docker exec -i $C psql -U postgres -v ON_ERROR_STOP=1 < $root/cloud/014_asal_rekrut_staf.sql 2>&1)
 docker rm -f $C >/dev/null
 grep -q '014 sudah pernah dijalankan' <<<"$o" && echo "LULUS [gerbang 014 ulang]" || { echo "GAGAL [gerbang 014 ulang]"; gagal=1; }
+S014="$S013 $root/cloud/014_asal_rekrut_staf.sql"
+jalan "015 status keluarga" $M $S014 $root/cloud/015_status_keluarga_staf.sql $root/tests/sql/uji_015.sql || gagal=1
+db_baru
+for f in $M $S014 $root/cloud/015_status_keluarga_staf.sql; do docker exec -i $C psql -q -U postgres -v ON_ERROR_STOP=1 < "$f" >/dev/null 2>&1; done
+o=$(docker exec -i $C psql -U postgres -v ON_ERROR_STOP=1 < $root/cloud/015_status_keluarga_staf.sql 2>&1)
+docker rm -f $C >/dev/null
+grep -q '015 sudah pernah dijalankan' <<<"$o" && echo "LULUS [gerbang 015 ulang]" || { echo "GAGAL [gerbang 015 ulang]"; gagal=1; }
 jalan "migrasi web lama" $M $root/tests/sql/isi_web_lama.sql $root/cloud/005_form_kartu_setting.sql $root/tests/sql/cek_web_lama.sql || gagal=1
 # gerbang: harus ditolak
 db_baru

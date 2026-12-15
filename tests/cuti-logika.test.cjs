@@ -96,7 +96,7 @@ test('terapkanStafWeb: nilai web menimpa, kolom null ikut Bioku, asli dicatat', 
 test('penimpaDari: hanya yang berbeda dari Bioku disimpan; sama/kosong = ikut Bioku', () => {
   const p = L.penimpaDari(STAF_B[0], { status: 'Aktif', jabatan: ' Kepala ', departemen: '', atasan_1_nama: 'Budi', atasan_2_nama: 'Cici', tgl_join: '2020-01-06' });
   assert.deepEqual(p.row, { no_karyawan: 'S1', status: null, jabatan: 'Kepala', departemen: null, atasan_1_nama: null, atasan_2_nama: 'Cici', tgl_join: null,
-    no_bpjs_tk: null, no_bpjs_kes: null, no_inhealth: null, asal_rekrut: null });
+    no_bpjs_tk: null, no_bpjs_kes: null, no_inhealth: null, asal_rekrut: null, status_keluarga: null });
   assert.equal(p.kosong, false);
   assert.equal(L.penimpaDari(STAF_B[0], { status: 'Aktif', jabatan: 'Staff', departemen: 'HR', atasan_1_nama: 'Budi', atasan_2_nama: '', tgl_join: '2020-01-06' }).kosong, true);
 });
@@ -272,4 +272,18 @@ test('asal rekrut: dasar = kabupaten Bioku; hanya yang beda disimpan di staf_web
   assert.equal(p.row.asal_rekrut, 'Medan');
   const r = L.terapkanStafWeb([b], [p.row])[0];
   assert.equal(r.asal_rekrut, 'Medan'); assert.deepEqual(r._web, ['asal_rekrut']); assert.equal(r._asli.asal_rekrut, 'Simalungun');
+});
+
+test('statusKeluargaPajak: M/S/K/TK ke format form transport', () => {
+  assert.equal(L.statusKeluargaPajak('M2'), 'K2'); assert.equal(L.statusKeluargaPajak('S0'), 'TK'); assert.equal(L.statusKeluargaPajak('K/1'), 'K1');
+  assert.equal(L.statusKeluargaPajak('tk/2'), 'TK2'); assert.equal(L.statusKeluargaPajak('M4'), 'K3'); assert.equal(L.statusKeluargaPajak(' '), null);
+  assert.equal(L.statusKeluargaPajak('Lain'), 'Lain');
+});
+test('status keluarga: dasar = status pajak Bioku; hanya yang beda disimpan', () => {
+  const b = { no_karyawan: 'S8', status: 'Aktif', status_pajak: 'S0' };
+  assert.equal(L.terapkanStafWeb([b], [])[0].status_keluarga, 'TK');
+  assert.equal(L.penimpaDari(b, { status: 'Aktif', status_keluarga: 'TK' }).kosong, true);
+  const r = L.terapkanStafWeb([b], [L.penimpaDari(b, { status: 'Aktif', status_keluarga: 'K3' }).row])[0];
+  assert.equal(r.status_keluarga, 'K3'); assert.equal(r._asli.status_keluarga, 'TK');
+  assert.equal(L.terapkanStafWeb([{ no_karyawan: 'S7' }], [])[0].status_keluarga, null);
 });

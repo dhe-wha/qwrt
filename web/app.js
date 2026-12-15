@@ -671,7 +671,7 @@ function halDaftar(pg) {
 // ---------- Data Staf ----------
 const LABEL_KOLOM = { status: 'Status', jabatan: 'Jabatan', departemen: 'Departemen', atasan_1_nama: 'Atasan 1',
   atasan_2_nama: 'Atasan 2', tgl_join: 'Tanggal masuk',
-  no_bpjs_tk: 'No BPJS Ketenagakerjaan', no_bpjs_kes: 'No BPJS Kesehatan', no_inhealth: 'No Mandiri Inhealth', asal_rekrut: 'Asal rekrut' };
+  no_bpjs_tk: 'No BPJS Ketenagakerjaan', no_bpjs_kes: 'No BPJS Kesehatan', no_inhealth: 'No Mandiri Inhealth', asal_rekrut: 'Asal rekrut', status_keluarga: 'Status keluarga' };
 function panelEditStaf(no) {
   const s = DATA.stafMap.get(no), b = DATA.stafBioku.find(x => x.no_karyawan === no);
   if (!s || !b) return '';
@@ -693,6 +693,7 @@ function panelEditStaf(no) {
       <div class="fld2"><label for="eKes">No BPJS Kesehatan ${asal('no_bpjs_kes')}</label><input id="eKes" inputmode="numeric" value="${esc(s.no_bpjs_kes || '')}"></div>
       <div class="fld2"><label for="eInh">No Mandiri Inhealth ${asal('no_inhealth')}</label><input id="eInh" inputmode="numeric" value="${esc(s.no_inhealth || '')}"></div>
       <div class="fld2"><label for="eAsal">Asal rekrut (Form Transport Cuti) ${asal('asal_rekrut')}</label><input id="eAsal" value="${esc(s.asal_rekrut || '')}"></div>
+      <div class="fld2"><label for="eStKel">Status keluarga (K2, TK, …) ${asal('status_keluarga')}</label><input id="eStKel" placeholder="kosong = dihitung dari data keluarga" value="${esc(s.status_keluarga || '')}"></div>
       <datalist id="lDep">${deps.map(d => `<option value="${esc(d)}">`).join('')}</datalist>
       <datalist id="lNama">${nama.map(d => `<option value="${esc(d)}">`).join('')}</datalist>
       <div class="full"><div class="pesan" id="ePesan"></div><div class="tombol3">
@@ -737,7 +738,7 @@ function panelDetailStaf(no) {
     <div class="detail2">
       <div>${kv('Departemen', s.departemen)}${kv('Jabatan', s.jabatan)}${kv('Status', s.status)}${kv('Tanggal masuk', L.formatTanggal(s.tgl_join))}
         ${kv('Atasan 1', s.atasan_1_nama)}${kv('Atasan 2', s.atasan_2_nama)}</div>
-      <div>${kv('No BPJS Ketenagakerjaan', s.no_bpjs_tk, 'no_bpjs_tk')}${kv('No BPJS Kesehatan', s.no_bpjs_kes, 'no_bpjs_kes')}${kv('No Mandiri Inhealth', s.no_inhealth, 'no_inhealth')}${kv('Asal rekrut', s.asal_rekrut, 'asal_rekrut')}</div>
+      <div>${kv('No BPJS Ketenagakerjaan', s.no_bpjs_tk, 'no_bpjs_tk')}${kv('No BPJS Kesehatan', s.no_bpjs_kes, 'no_bpjs_kes')}${kv('No Mandiri Inhealth', s.no_inhealth, 'no_inhealth')}${kv('Asal rekrut', s.asal_rekrut, 'asal_rekrut')}${kv('Status keluarga', s.status_keluarga, 'status_keluarga')}</div>
     </div>
     <div class="hrow kelhead"><h4 class="sub-h">Keluarga (${kel.length})</h4>${uk ? '' : `<button class="mbtn" type="button" data-ktambah>${ic('plus')}Tambah anggota</button>`}</div>
     ${uk ? formKeluarga(no, uk) : ''}
@@ -881,7 +882,7 @@ function halStaf(pg) {
     const v = id => pg.querySelector(id).value;
     const { row, kosong } = L.penimpaDari(asli, { status: v('#eStatus'), jabatan: v('#eJab'), departemen: v('#eDep'),
       atasan_1_nama: v('#eAt1'), atasan_2_nama: v('#eAt2'), tgl_join: v('#eTgl'),
-      no_bpjs_tk: v('#eTk'), no_bpjs_kes: v('#eKes'), no_inhealth: v('#eInh'), asal_rekrut: v('#eAsal') });
+      no_bpjs_tk: v('#eTk'), no_bpjs_kes: v('#eKes'), no_inhealth: v('#eInh'), asal_rekrut: v('#eAsal'), status_keluarga: v('#eStKel').toUpperCase() });
     const q = kosong
       ? sb.from('staf_web').delete().eq('no_karyawan', u.edit)
       : sb.from('staf_web').upsert({ ...row, diubah_pada: new Date().toISOString() }, { onConflict: 'no_karyawan' });
