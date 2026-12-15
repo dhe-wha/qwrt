@@ -342,6 +342,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .pinfo span{display:block;font-size:11.5px;color:var(--mut)}
 .on-dot{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:#22c55e;border:2.5px solid #2f2a3a}
 .t th.cek,.t td.cek{text-align:center}
+.kkuliah{display:flex;align-items:center;gap:6px;font-weight:600}
 .hakcek{width:17px;height:17px;accent-color:#5c92f5;cursor:pointer}
 .st{font-size:11px;font-weight:700;padding:4px 9px;border-radius:8px;flex:none}
 .st.ok{color:#86efac;background:rgba(34,197,94,.14)}

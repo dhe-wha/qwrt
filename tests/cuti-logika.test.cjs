@@ -287,3 +287,12 @@ test('status keluarga: dasar = status pajak Bioku; hanya yang beda disimpan', ()
   assert.equal(r.status_keluarga, 'K3'); assert.equal(r._asli.status_keluarga, 'TK');
   assert.equal(L.terapkanStafWeb([{ no_karyawan: 'S7' }], [])[0].status_keluarga, null);
 });
+
+test('barisKeluargaWeb: tanda kuliah disimpan; tanpa perubahan lain dari Bioku tetap jadi penimpa', () => {
+  const asli = { id: 5, hubungan: 'Anak', nama: 'Bima', jk: null, tgl_lahir: '2003-01-01', no_bpjs_kes: null, no_inhealth: null };
+  const isi = { hubungan: 'Anak', nama: 'Bima', tgl_lahir: '2003-01-01' };
+  assert.equal(L.barisKeluargaWeb('S1', isi, asli).row, null);
+  assert.equal(L.barisKeluargaWeb('S1', { ...isi, kuliah: true }, asli).row.kuliah, true);
+  assert.equal(L.barisKeluargaWeb('S1', { ...isi, kuliah: false }, null).row.kuliah, null);
+  assert.equal(L.gabungKeluarga([asli], [{ id: 9, bioku_id: 5, ...isi, kuliah: true }])[0].kuliah, true);
+});

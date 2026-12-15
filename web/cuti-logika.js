@@ -230,7 +230,7 @@
   /* ---------- keluarga staf: Bioku (keluarga_bioku) + perubahan web (keluarga_web) ----------
      Baris web dengan bioku_id menimpa baris Bioku itu (hapus = disembunyikan); tanpa bioku_id = ditambah di web.
      Hasil per baris: _sumber 'bioku' | 'ubah' | 'baru', _bioku_id, _web_id. */
-  const KOLOM_KEL = ['hubungan', 'nama', 'jk', 'tgl_lahir', 'no_bpjs_kes', 'no_inhealth'];
+  const KOLOM_KEL = ['hubungan', 'nama', 'jk', 'tgl_lahir', 'no_bpjs_kes', 'no_inhealth', 'kuliah'];
   const URUT_HUB = { Suami: 1, Istri: 1, Anak: 2 };
   function gabungKeluarga(bioku, web) {
     const penimpa = new Map((web || []).filter(w => w.bioku_id != null).map(w => [Number(w.bioku_id), w]));
@@ -309,8 +309,10 @@
   function barisKeluargaWeb(no, isian, asliBioku) {
     const row = { no_karyawan: no, bioku_id: asliBioku ? asliBioku.id : null, hapus: false };
     for (const k of KOLOM_KEL) { const v = String(isian[k] ?? '').trim(); row[k] = v || null; }
+    row.kuliah = isian.kuliah === true || isian.kuliah === 'true' ? true : null;   // tanda kuliah/sekolah (016)
     if (!row.nama) return { galat: 'Nama wajib diisi.' };
-    if (asliBioku && KOLOM_KEL.every(k => (row[k] ?? '') === String(asliBioku[k] ?? ''))) return { row: null };
+    const samaKol = k => k === 'kuliah' ? !!row.kuliah === !!asliBioku.kuliah : (row[k] ?? '') === String(asliBioku[k] ?? '');
+    if (asliBioku && KOLOM_KEL.every(samaKol)) return { row: null };
     return { row };
   }
 

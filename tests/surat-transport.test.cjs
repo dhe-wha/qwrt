@@ -77,3 +77,15 @@ test('asal rekrut: dokumen > staf (Data Staf) > kabupaten', () => {
 });
 test('status keluarga: penimpa Data Staf menang atas status pajak & hitungan keluarga', () =>
   assert.equal(T.nilaiTransport({ dok: { tanggal_surat: '2026-11-25' }, staf: { status_keluarga: 'K3', status_pajak: 'S0' }, keluarga: [], ttd: {} }).statusKeluarga, 'K3'));
+test('anak 21 tahun ke atas dicoret, kecuali kuliah/sekolah sampai 25 tahun', () => {
+  const c = (lahir, kuliah, hubungan = 'Anak') => T.anakDicoret({ hubungan, nama: 'A', tgl_lahir: lahir, kuliah }, '2025-12-01');
+  assert.equal(c('2004-12-02'), false);           // 20 th
+  assert.equal(c('2004-12-01'), true);            // tepat 21 th
+  assert.equal(c('2003-12-03', true), false);     // 21 th kuliah
+  assert.equal(c('2000-12-01', true), false);     // 25 th kuliah
+  assert.equal(c('1999-05-09', true), true);      // 26 th kuliah
+  assert.equal(c('1970-01-01', false, 'Istri'), false);
+  const h = T.htmlTransport(T.nilaiTransport({ dok: { tanggal_surat: '2025-12-01' }, staf: { perusahaan: 'BJA' },
+    keluarga: [{ hubungan: 'Anak', nama: 'Tua', tgl_lahir: '1999-05-09' }, { hubungan: 'Anak', nama: 'Muda', tgl_lahir: '2008-11-15' }], ttd: {} }));
+  assert.match(h, /<td class="coret">Tua<\/td>/); assert.match(h, /<td>Muda<\/td>/);
+});

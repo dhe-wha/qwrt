@@ -719,6 +719,7 @@ function formKeluarga(no, kunci) {
     ${isian('kTgl', 'Tanggal lahir', 'tgl_lahir', 'type="date"')}
     ${isian('kKes', 'No BPJS Kesehatan', 'no_bpjs_kes', 'inputmode="numeric"')}
     ${isian('kInh', 'No Mandiri Inhealth', 'no_inhealth', 'inputmode="numeric"')}
+    <div class="fld2"><label class="kkuliah"><input type="checkbox" id="kKul"${k.kuliah ? ' checked' : ''}> Masih kuliah/sekolah</label><small class="m">Anak 21 tahun ke atas dicoret di Form Transport Cuti, kecuali dicentang (sampai 25 tahun).</small></div>
     <datalist id="lHub">${HUB_KEL.map(h => `<option value="${h}">`).join('')}</datalist>
     <div class="full"><div class="pesan" id="kPesan"></div><div class="tombol3">
       <button class="pbtn" type="submit">${ic('check')}${kunci === 'baru' ? 'Tambah' : 'Simpan'}</button>
@@ -743,7 +744,7 @@ function panelDetailStaf(no) {
     <div class="hrow kelhead"><h4 class="sub-h">Keluarga (${kel.length})</h4>${uk ? '' : `<button class="mbtn" type="button" data-ktambah>${ic('plus')}Tambah anggota</button>`}</div>
     ${uk ? formKeluarga(no, uk) : ''}
     ${kel.length ? `<div class="tblwrap"><table class="t" id="kTabel"><thead><tr><th>HUBUNGAN</th><th>NAMA</th><th>JK</th><th>TGL LAHIR</th><th>BPJS KESEHATAN</th><th>MANDIRI INHEALTH</th><th></th></tr></thead><tbody>
-      ${kel.map(k => `<tr data-kkey="${esc(kunciKel(k))}"><td>${esc(k.hubungan || '-')}</td><td><b>${esc(k.nama || '-')}</b>${tagKel(k)}</td><td>${esc(k.jk || '-')}</td><td>${L.formatTanggal(k.tgl_lahir)}</td>
+      ${kel.map(k => `<tr data-kkey="${esc(kunciKel(k))}"><td>${esc(k.hubungan || '-')}</td><td><b>${esc(k.nama || '-')}</b>${k.kuliah ? ' <small class="webtag">kuliah/sekolah</small>' : ''}${tagKel(k)}</td><td>${esc(k.jk || '-')}</td><td>${L.formatTanggal(k.tgl_lahir)}</td>
         <td>${esc(k.no_bpjs_kes || '-')}</td><td>${esc(k.no_inhealth || '-')}</td>
         <td class="aksi"><button class="mbtn" type="button" data-kubah>Ubah</button> <button class="mbtn bad" type="button" data-khapus>Hapus</button></td></tr>`).join('')}</tbody></table></div>`
       : '<div class="kosong kecil">Belum ada data keluarga.</div>'}
@@ -845,7 +846,7 @@ function halStaf(pg) {
     if (u.kel !== 'baru' && !k) { u.kel = null; render(); return; }
     const asli = k && k._sumber !== 'baru' ? (k._asli || k) : null;
     const h = L.barisKeluargaWeb(u.detail, { hubungan: v('#kHub'), nama: v('#kNama'), jk: v('#kJk'), tgl_lahir: v('#kTgl'),
-      no_bpjs_kes: v('#kKes'), no_inhealth: v('#kInh') }, asli ? { ...asli, id: k._bioku_id } : null);
+      no_bpjs_kes: v('#kKes'), no_inhealth: v('#kInh'), kuliah: kf.querySelector('#kKul').checked }, asli ? { ...asli, id: k._bioku_id } : null);
     if (h.galat) { psn.textContent = h.galat; psn.classList.add('bad'); return; }
     const kini = new Date().toISOString();
     const { error } = !h.row ? (k._web_id ? await sb.from('keluarga_web').delete().eq('id', k._web_id) : { error: null })

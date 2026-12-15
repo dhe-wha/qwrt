@@ -30,6 +30,16 @@
     return bln < 12 ? `${bln} Bln` : `${Math.floor(bln / 12)} Thn`;
   }
 
+  /** Anak berusia 21 tahun ke atas pada tanggal surat dicoret (tidak ditanggung),
+   *  kecuali ditandai masih kuliah/sekolah sampai usia 25 tahun. */
+  function anakDicoret(k, pada) {
+    if (String(k.hubungan || '').trim().toLowerCase() !== 'anak' || !k.nama) return false;
+    const a = urai(k.tgl_lahir), b = urai(pada);
+    if (!a || !b) return false;
+    const th = Math.floor(((b[0] - a[0]) * 12 + (b[1] - a[1]) - (b[2] < a[2] ? 1 : 0)) / 12);
+    return th >= 21 && !(k.kuliah && th <= 25);
+  }
+
   /** Baris tabel keluarga: istri/suami dulu, lalu anak (urut lahir), minimal 3 baris anak. */
   function barisKeluarga(keluarga, jkStaf) {
     const kel = keluarga || [];
@@ -69,7 +79,7 @@
       asalRekrut: d.asal_rekrut || s.asal_rekrut || s.kabupaten || '',
       jatuhTempo: tglPanjang(L.jatuhTempoDokumen(s.tgl_join, tanggal)),
       keluarga: barisKeluarga(keluarga, s.jk).map(k => ({ status: k.hubungan || '', nama: k.nama || '',
-        lahir: tglPanjang(k.tgl_lahir), usia: k.nama ? usia(k.tgl_lahir, tanggal) : '' })),
+        lahir: tglPanjang(k.tgl_lahir), usia: k.nama ? usia(k.tgl_lahir, tanggal) : '', coret: anakDicoret(k, tanggal) })),
       ttd: {
         karyawan: { nama: s.nama || '', jabatan: 'Karyawan' },
         atasan: { nama: ttd.atasan?.nama || '', jabatan: ttd.atasan?.jabatan || 'Atasan' },
@@ -94,6 +104,7 @@
     .tp-tbl th, .tp-tbl td { border: 0.6pt solid #000; padding: 0.4mm 1.5mm; line-height: 1.25; }
     .tp-tbl th { font-weight: 700; text-align: center; }
     .tp-kel td.c { text-align: center; }
+    .tp-kel .coret { text-decoration: line-through; }
     .tp-tempat { margin: 3mm 0 1mm; }
     .tp-ttd { border-collapse: collapse; table-layout: fixed; }
     .tp-ttd th, .tp-ttd td { border: 0.6pt solid #000; text-align: center; font-weight: 700; padding: 0.3mm 1mm; line-height: 1.25; }
@@ -127,8 +138,8 @@
     </table>
     <table class="tp-tbl tp-kel">
       <tr><th style="width:9mm">No</th><th style="width:24mm">Status<br>Keluarga</th><th>Nama</th><th style="width:38mm">Tanggal Lahir</th><th style="width:18mm">Usia</th></tr>
-      ${n.keluarga.map((k, i) => `<tr><td>${i + 1}.</td><td class="c">${esc(k.status)}</td><td>${esc(k.nama)}</td>
-        <td class="c">${esc(k.lahir)}</td><td class="c">${esc(k.usia)}</td></tr>`).join('')}
+      ${n.keluarga.map((k, i) => `<tr><td>${i + 1}.</td><td class="c">${esc(k.status)}</td><td${k.coret ? ' class="coret"' : ''}>${esc(k.nama)}</td>
+        <td class="c${k.coret ? ' coret' : ''}">${esc(k.lahir)}</td><td class="c">${esc(k.usia)}</td></tr>`).join('')}
     </table>
     <div class="tp-tempat">${esc(n.kota)}, ${isi(n.tanggal)}</div>
     ${kotak([{ judul: 'Diajukan', ...t.karyawan }, { judul: 'Diperiksa', ...t.atasan }, { judul: 'Disetujui', ...t.direktur }], 53.3)}
@@ -146,5 +157,5 @@
     return Kop.suratA4({ kodePt: n.pt, judul: `${n.nomor || 'F-TPCT'} - Permohonan Transport Cuti - ${n.nama}`, isi: badan, css: CSS });
   }
 
-  return { KOTA, tglPanjang, usia, barisKeluarga, statusDariKeluarga, nilaiTransport, htmlTransport };
+  return { KOTA, tglPanjang, usia, anakDicoret, barisKeluarga, statusDariKeluarga, nilaiTransport, htmlTransport };
 });
