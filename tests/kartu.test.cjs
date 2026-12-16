@@ -12,6 +12,8 @@ const HARI_INI = '2026-12-06';
 const TIPE = { CT: 'CT - CUTI TAHUNAN', CP: 'CP - CUTI PERJALANAN', CK: 'CK - CUTI KOMPENSASI',
   P21: 'P21 - IZIN KARYAWAN SENDIRI NIKAH', H2: 'H2 - CUTI MELAHIRKAN' };
 const CTX = { hariIni: HARI_INI, tipeNama: k => TIPE[k] || null };
+// Pembanding Bioku memakai aturan Bioku apa adanya (web punya aturan "blok yang cukup", lihat uji di bawah).
+const CTXB = Object.assign({}, CTX, { samaBioku: true });
 
 // ---------- unit ----------
 test('tglKartu / tglPanjang / tglIndo', () => {
@@ -159,10 +161,28 @@ function batas() {
   ];
 }
 
+test('kartuSusun staf: CT masuk blok matang tertua yang sisanya cukup', () => {
+  const k = { level_karyawan: 'Staf', tgl_join: '2022-01-15' };
+  const periode = [{ tipe_cuti: 'CT', awal: '2024-01-15', akhir: '2025-01-14', jumlah: 7, tgl_hangus: '2027-01-14' },
+                   { tipe_cuti: 'CT', awal: '2025-01-15', akhir: '2026-01-14', jumlah: 12, tgl_hangus: '2028-01-14' }];
+  const ajuan = [{ id: 1, type_cuti: 'CT', mulai: '2025-05-23', sampai: '2025-05-26', jumlah_hari: 4 },
+                 { id: 2, type_cuti: 'CT', mulai: '2026-05-29', sampai: '2026-06-11', jumlah_hari: 12 },
+                 { id: 3, type_cuti: 'CP', mulai: '2026-06-12', sampai: '2026-06-17', jumlah_hari: 4 }];
+  const r = K.kartuSusun(k, periode, ajuan, CTX);
+  const isi = t => t.isi.filter(x => x.mulai).map(x => x.mulai + ':' + x.sisa);
+  assert.deepEqual(isi(r.isiBlok[0]), ['2025-05-23:3']);
+  assert.deepEqual(isi(r.isiBlok[1]), ['2026-05-29:0', '2026-06-12:0']);
+  assert.equal(r.isiBlok[1].bawaan, 0);
+  // tak ada blok yang cukup: tetap blok tertua, utangnya dibawa
+  const r2 = K.kartuSusun(k, periode, [{ id: 9, type_cuti: 'CT', mulai: '2026-05-29', sampai: '2026-06-20', jumlah_hari: 15 }], CTX);
+  assert.equal(r2.isiBlok[0].isi[0].sisa, -8);
+  assert.equal(r2.isiBlok[1].bawaan, -8);
+});
+
 test('pembanding kartuSusun: kasus batas sama persis dengan Bioku', { skip: lewati }, () => {
   const A = muatAsli();
   batas().forEach((d, i) => {
-    assert.deepEqual(JSON.parse(JSON.stringify(K.kartuSusun(d.k, d.periode, d.ajuan, CTX))),
+    assert.deepEqual(JSON.parse(JSON.stringify(K.kartuSusun(d.k, d.periode, d.ajuan, CTXB))),
       JSON.parse(JSON.stringify(A.kartuSusun(d.k, d.periode, d.ajuan))), 'beda di kasus batas ' + (i + 1));
   });
 });
@@ -173,7 +193,7 @@ test('pembanding kartuSusun: 400 kartu acak sama persis dengan Bioku', { skip: l
   for (let seed = 1; seed <= 400; seed++) {
     const d = acak(seed);
     const asli = JSON.parse(JSON.stringify(A.kartuSusun(d.k, d.periode, d.ajuan)));
-    const web = JSON.parse(JSON.stringify(K.kartuSusun(d.k, d.periode, d.ajuan, CTX)));
+    const web = JSON.parse(JSON.stringify(K.kartuSusun(d.k, d.periode, d.ajuan, CTXB)));
     assert.deepEqual(web, asli, 'beda di seed ' + seed);
     asli.isiBlok.forEach(t => { if (t.isi.some(x => x.mulai)) isi++; if (t.sisa < 0) minus++; if (t.isi.some(x => /Hangus|hangus/.test(x.ket || ''))) hangus++; });
   }
@@ -189,7 +209,7 @@ test('pembanding kartuHtml: 200 kartu acak, HTML sama persis dengan Bioku', { sk
     const web = K.kartuHtml({ kry: d.k, periode: d.periode, ajuan: d.ajuan, lama: d.lama, utuh: d.utuh, no: d.k.no_karyawan,
       ptNama: { BJA: 'PT Biomasa Jaya Abadi', BTL: 'PT Banyan Tumbuh Lestari' }[d.k.perusahaan],
       bagian: d.k.bagian ? 'Bagian Satu' : 'Human Resource',
-      dibuat: { nama: 'Pembuat Uji', jabatan: 'HR-GA' }, diperiksa: A.KARTU_DIPERIKSA }, CTX);
+      dibuat: { nama: 'Pembuat Uji', jabatan: 'HR-GA' }, diperiksa: A.KARTU_DIPERIKSA }, CTXB);
     assert.equal(web, asli, 'beda di seed ' + seed);
   }
 });

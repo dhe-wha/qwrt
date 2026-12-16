@@ -313,7 +313,8 @@
 
   /* Isi kartu: cuti masuk blok menurut HAK YANG DIPOTONG (paling tua dulu), bukan menurut kapan
      diambil. Utang hari dibawa ke blok berikutnya. Staf: hanya periode yang sudah matang dan belum
-     hangus (dicek terhadap tanggal pengajuan bila lebih awal dari mulai), label "cuti 22/23" menang,
+     hangus (dicek terhadap tanggal pengajuan bila lebih awal dari mulai; web: blok yang sisanya cukup
+     didahulukan), label "cuti 22/23" menang,
      cuti selain CT tetap di blok baris sebelumnya. Hanya CT yang memotong sisa. */
   function kartuSusun(k, periode, ajuan, ctx) {
     const hariIni = ctx.hariIni;
@@ -340,8 +341,13 @@
       }
       if (stafKartu && a.mulai && !tStaf) {
         const tglCek = (a.tgl_pengajuan && a.tgl_pengajuan < a.mulai) ? a.tgl_pengajuan : a.mulai;
-        tStaf = isiBlok.find(x => !x.b.proyeksi && x.sisa > 0 && x.b.akhir
-          && x.b.akhir <= a.mulai && (!x.b.hangus || x.b.hangus >= tglCek)) || null;
+        const matang = isiBlok.filter(x => !x.b.proyeksi && x.sisa > 0 && x.b.akhir
+          && x.b.akhir <= a.mulai && (!x.b.hangus || x.b.hangus >= tglCek));
+        // Aturan web (beda dari Bioku): CT masuk blok matang tertua yang sisanya CUKUP untuk seluruh
+        // harinya; baru kalau tak ada yang cukup, blok matang tertua (utangnya dibawa ke blok berikut).
+        // ctx.samaBioku = true memakai aturan Bioku apa adanya (hanya untuk uji pembanding).
+        const hariCT = (a.type_cuti || 'CT') === 'CT' ? Number(a.jumlah_hari || 0) : 0;
+        tStaf = (!ctx.samaBioku && hariCT > 0 && matang.find(x => x.sisa >= hariCT)) || matang[0] || null;
       }
       if (stafKartu && blokTerakhir && (a.type_cuti || 'CT') !== 'CT') tStaf = blokTerakhir;
       while (!tStaf && bi < isiBlok.length - 1 && isiBlok[bi].sisa <= 0
