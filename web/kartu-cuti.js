@@ -348,6 +348,14 @@
         // ctx.samaBioku = true memakai aturan Bioku apa adanya (hanya untuk uji pembanding).
         const hariCT = (a.type_cuti || 'CT') === 'CT' ? Number(a.jumlah_hari || 0) : 0;
         tStaf = (!ctx.samaBioku && hariCT > 0 && matang.find(x => x.sisa >= hariCT)) || matang[0] || null;
+        // Sisa blok matang yang lebih tua dipindah ke blok yang dipakai (ditulis "bawa N hari"),
+        // supaya sisa cuti terbaca di satu blok saja.
+        if (!ctx.samaBioku && hariCT > 0 && tStaf) matang.forEach(x => {
+          if (x === tStaf || isiBlok.indexOf(x) > isiBlok.indexOf(tStaf) || x.sisa <= 0) return;
+          tStaf.sisa += x.sisa;
+          tStaf.bawaPlus = (tStaf.bawaPlus || 0) + x.sisa;
+          x.sisa = 0;
+        });
       }
       if (stafKartu && blokTerakhir && (a.type_cuti || 'CT') !== 'CT') tStaf = blokTerakhir;
       while (!tStaf && bi < isiBlok.length - 1 && isiBlok[bi].sisa <= 0
@@ -409,7 +417,7 @@
     const k = d.kry || {};
     const { isiBlok, luar } = kartuSusun(k, d.periode, d.ajuan, ctx);
     const kotakTtd = (a, b2) => '<td class="ttd" rowspan="2">' + '<span class="tn1">' + a + '</span><span class="tn2">' + b2 + '</span></td>';
-    const tabel = isiBlok.map(({ b, isi, jml, bawaan }) => isi.map((r, i) => {
+    const tabel = isiBlok.map(({ b, isi, jml, bawaan, bawaPlus }) => isi.map((r, i) => {
       let tr = '<tr>';
       if (i === 0) {
         tr += '<td class="per" rowspan="' + jml + '">'
@@ -419,6 +427,7 @@
             + (b.proyeksi ? '<div class="pjk">belum berjalan</div>' : '')
             + (b.web ? '<div class="pjk">periode web</div>' : '')
             + (bawaan < 0 ? '<div class="pjk bw">bawa -' + Math.abs(bawaan) + ' hari</div>' : '')
+            + (bawaPlus > 0 ? '<div class="pjk">bawa ' + bawaPlus + ' hari</div>' : '')
             + '</td>'
             + '<td class="hak" rowspan="' + jml + '">' + (b.hak == null || b.hak === '' ? '' : b.hak) + '</td>';
       }

@@ -161,7 +161,7 @@ function batas() {
   ];
 }
 
-test('kartuSusun staf: CT masuk blok matang tertua yang sisanya cukup', () => {
+test('kartuSusun staf: CT masuk blok matang tertua yang sisanya cukup, sisa blok lama dibawa', () => {
   const k = { level_karyawan: 'Staf', tgl_join: '2022-01-15' };
   const periode = [{ tipe_cuti: 'CT', awal: '2024-01-15', akhir: '2025-01-14', jumlah: 7, tgl_hangus: '2027-01-14' },
                    { tipe_cuti: 'CT', awal: '2025-01-15', akhir: '2026-01-14', jumlah: 12, tgl_hangus: '2028-01-14' }];
@@ -171,8 +171,12 @@ test('kartuSusun staf: CT masuk blok matang tertua yang sisanya cukup', () => {
   const r = K.kartuSusun(k, periode, ajuan, CTX);
   const isi = t => t.isi.filter(x => x.mulai).map(x => x.mulai + ':' + x.sisa);
   assert.deepEqual(isi(r.isiBlok[0]), ['2025-05-23:3']);
-  assert.deepEqual(isi(r.isiBlok[1]), ['2026-05-29:0', '2026-06-12:0']);
+  assert.deepEqual(isi(r.isiBlok[1]), ['2026-05-29:3', '2026-06-12:3']);
   assert.equal(r.isiBlok[1].bawaan, 0);
+  assert.equal(r.isiBlok[1].bawaPlus, 3);
+  assert.equal(r.isiBlok[0].sisa, 0);
+  assert.equal(r.isiBlok[0].isi[9].sisa, 0);   // baris kosong blok lama: sisanya sudah pindah
+  assert.ok(K.kartuHtml({ kry: k, periode, ajuan }, CTX).includes('<div class="pjk">bawa 3 hari'));
   // tak ada blok yang cukup: tetap blok tertua, utangnya dibawa
   const r2 = K.kartuSusun(k, periode, [{ id: 9, type_cuti: 'CT', mulai: '2026-05-29', sampai: '2026-06-20', jumlah_hari: 15 }], CTX);
   assert.equal(r2.isiBlok[0].isi[0].sisa, -8);
