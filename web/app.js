@@ -912,6 +912,8 @@ function halStaf(pg) {
 }
 
 // ---------- Monitoring Dokumen ----------
+// Asal rekrut staf (Data Staf / kabupaten Bioku) untuk ditampilkan di isian dokumen Transport Cuti
+const asalStaf = no => { const a = (DATA.stafMap.get(no) || {}).asal_rekrut; return a ? a + ' (dari Data Staf)' : ''; };
 const dokKosong = jenis => ({ id: null, jenis, no_karyawan: '', nomor_surat: '', tanggal_surat: '', keterangan: '', tgl_dibuat: hariIni(),
   tgl_kirim: '', transportasi: '', penginapan: '', asal_rekrut: '', spk_mulai: '', spk_sampai: '', sewa_dari: '', sewa_sampai: '' });
 function panelDokumen(d) {
@@ -932,7 +934,7 @@ function panelDokumen(d) {
              + isian('dkSewa1', 'Sewa dari', 'sewa_dari', 'date') + isian('dkSewa2', 'Sewa sampai', 'sewa_sampai', 'date') : ''}
       ${isian('dkTrans', 'Transportasi', 'transportasi', 'text', 'list="lTrans"')}
       ${isian('dkInap', 'Penginapan', 'penginapan', 'text', 'list="lInap"')}
-      ${tpct ? isian('dkAsal', 'Asal rekrut khusus dokumen ini (kosong = asal rekrut di Data Staf)', 'asal_rekrut') : ''}
+      ${tpct ? isian('dkAsal', 'Asal rekrut (kosong = ikut Data Staf)', 'asal_rekrut', 'text', `placeholder="${esc(asalStaf(d.no_karyawan))}"`) : ''}
       <datalist id="lTrans"><option value="Darat"><option value="Laut"><option value="Udara"></datalist>
       <datalist id="lInap"><option value="Ya"><option value="Tidak"></datalist>
       <div class="fld2 full"><label for="dkKet">Keterangan</label><input id="dkKet" value="${esc(d.keterangan || '')}"></div>
@@ -1021,6 +1023,8 @@ function halDokumen(pg) {
   const fm = pg.querySelector('#dkForm');
   if (!fm) return;
   pg.querySelector('#dkTutup').addEventListener('click', () => { u.edit = null; render(); });
+  const asalEl = pg.querySelector('#dkAsal');
+  if (asalEl) pg.querySelector('#dkStaf').addEventListener('change', e => { asalEl.placeholder = asalStaf(e.target.value); });
   fm.addEventListener('submit', async e => {
     e.preventDefault();
     const v = id => { const el = pg.querySelector(id); return el ? el.value.trim() : ''; };
