@@ -346,6 +346,23 @@ const UI = {  // keadaan isian yang bertahan saat data dimuat ulang
 function formBaru() { UI.form = formKosong(); }
 
 let shownKey = null;
+// Semua tabel: tinggi dibatasi 8 baris (header ikut, sticky) supaya scrollbar geser kiri-kanan langsung terlihat.
+const BARIS_TAMPIL = 8;
+function batasBaris() {
+  if (document.documentElement.classList.contains('hp')) return;   // versi HP: tabel jadi kartu
+  document.querySelectorAll('#pages .tblwrap, #pages .kh-wrap').forEach(w => {
+    const t = w.querySelector('table'), rows = t && t.tBodies[0] ? t.tBodies[0].rows : [];
+    if (rows.length <= BARIS_TAMPIL) { w.style.maxHeight = ''; return; }
+    let h = t.tHead ? t.tHead.offsetHeight : 0;
+    for (let i = 0; i < BARIS_TAMPIL; i++) h += rows[i].offsetHeight;
+    w.style.maxHeight = (h + (w.offsetHeight - w.clientHeight)) + 'px';   // + scrollbar bawah & garis tepi
+  });
+}
+let batasJadwal = 0;
+const jadwalBatas = () => { cancelAnimationFrame(batasJadwal); batasJadwal = requestAnimationFrame(batasBaris); };
+new MutationObserver(jadwalBatas).observe(document.getElementById('pages') || document.body, { childList: true, subtree: true });
+window.addEventListener('resize', jadwalBatas);
+
 function render(first) {
   const pagesEl = $('#pages');
   const baru = shownKey !== active;

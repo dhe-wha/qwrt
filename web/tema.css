@@ -503,7 +503,9 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}
 .alat select{height:40px;padding:0 12px;border-radius:14px;border:0;background:rgba(255,255,255,.07);color:#fff;font:inherit;font-size:13px}
 .alat select option{color:#111}
 .alat .chips{margin:0}
-.tblwrap{overflow-x:auto}
+.tblwrap{overflow:auto;scrollbar-color:rgba(255,255,255,.25) transparent}
+/* header tabel tetap terlihat saat isi digulir; tinggi dibatasi 8 baris oleh batasBaris() di app.js */
+.tblwrap .t thead th{position:sticky;top:0;z-index:2;background:#1d1b2b}
 .t tbody tr{cursor:default}
 .t td.wrap{white-space:normal;min-width:160px}
 .kosong{padding:26px 10px;text-align:center;color:var(--mut);font-size:13px}

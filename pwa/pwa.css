@@ -42,7 +42,7 @@
 .hp .toast2{bottom:calc(88px + env(safe-area-inset-bottom));max-width:calc(100% - 24px)}
 
 /* tabel → kartu per baris */
-.hp .tblwrap{overflow:visible}
+.hp .tblwrap{overflow:visible;max-height:none!important}
 .hp .t,.hp .t tbody,.hp .t tr,.hp .t td{display:block;width:100%}
 .hp .t thead{display:none}
 .hp .t tbody tr{margin-bottom:10px;padding:8px 12px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
