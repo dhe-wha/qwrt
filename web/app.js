@@ -1047,15 +1047,16 @@ function halDokumen(pg) {
 }
 
 /* Form Permohonan Transport Cuti (F-TPCT) dari satu baris dokumen. Kop = PT staf terdaftar.
-   Diperiksa = Atasan 1 staf (jabatan dari Data Staf), Disetujui = Direktur PT; Head Office: Diperiksa = approver HR-GA PT,
+   Diperiksa = Atasan 2 staf, bila kosong Atasan 1 (jabatan dari Data Staf), Disetujui = Direktur PT; Head Office: Diperiksa = approver HR-GA PT,
    Disetujui = HR Dept Head dari Setting. */
 function formTransport(d) {
   const s = DATA.stafMap.get(d.no_karyawan) || { no_karyawan: d.no_karyawan };
   const a = DATA.atur, pt = s.perusahaan;
-  const samaNama = x => String(x.nama || '').trim().toLowerCase() === String(s.atasan_1_nama || '').trim().toLowerCase();
-  const atasan = s.atasan_1_nama ? (DATA.staf.find(x => samaNama(x) && x.status === 'Aktif') || DATA.staf.find(samaNama)) : null;
+  const namaAtasan = String(s.atasan_2_nama || '').trim() || String(s.atasan_1_nama || '').trim();
+  const samaNama = x => String(x.nama || '').trim().toLowerCase() === namaAtasan.toLowerCase();
+  const atasan = namaAtasan ? (DATA.staf.find(x => samaNama(x) && x.status === 'Aktif') || DATA.staf.find(samaNama)) : null;
   return T.htmlTransport(T.nilaiTransport({ dok: d, staf: s, keluarga: DATA.keluarga.get(d.no_karyawan) || [], ttd: {
-    atasan: { nama: s.atasan_1_nama || '', jabatan: atasan?.jabatan || '' },
+    atasan: { nama: namaAtasan, jabatan: atasan?.jabatan || '' },
     direktur: { nama: DATA.ttd.get(pt + '|Direktur') || '', jabatan: 'Direktur' },
     hrga: { nama: DATA.ttd.get(pt + '|HR-GA') || '', jabatan: DATA.ttdJabatan.get(pt + '|HR-GA') || '' },
     hrHead: { nama: a.tpct_hr_head_nama || '', jabatan: a.tpct_hr_head_jabatan || '' },
