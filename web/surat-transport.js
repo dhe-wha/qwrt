@@ -95,26 +95,26 @@
 
   const CSS = `
     .tp-judul { text-align: center; font-weight: 700; font-size: 13pt; line-height: 1.25; }
-    .tp-nomor { text-align: center; margin: 0.5mm 0 3mm; }
-    .tp-id { border-collapse: collapse; margin-bottom: 3mm; }
-    .tp-id td { vertical-align: top; padding: 0.15mm 0; line-height: 1.32; }
+    .tp-nomor { text-align: center; margin: 0.5mm 0 2mm; }
+    .tp-id { border-collapse: collapse; margin-bottom: 2mm; }
+    .tp-id td { vertical-align: top; padding: 0; line-height: 1.15; }
     .tp-id td.lbl { width: 37mm; }
     .tp-id td.sep { width: 3mm; }
     .tp-tbl { width: 100%; border-collapse: collapse; }
-    .tp-tbl th, .tp-tbl td { border: 0.6pt solid #000; padding: 0.4mm 1.5mm; line-height: 1.25; }
+    .tp-tbl th, .tp-tbl td { border: 0.6pt solid #000; padding: 0.3mm 1.5mm; line-height: 1.15; }
     .tp-tbl th { font-weight: 700; text-align: center; }
     .tp-kel td.c { text-align: center; }
     .tp-kel .coret { text-decoration: line-through; }
-    .tp-tempat { margin: 3mm 0 1mm; }
+    .tp-tempat { margin: 2mm 0 1mm; }
     .tp-ttd { border-collapse: collapse; table-layout: fixed; }
-    .tp-ttd th, .tp-ttd td { border: 0.6pt solid #000; text-align: center; font-weight: 700; padding: 0.3mm 1mm; line-height: 1.25; }
+    .tp-ttd th, .tp-ttd td { border: 0.6pt solid #000; text-align: center; font-weight: 700; padding: 0.3mm 1mm; line-height: 1.15; }
     .tp-ttd th { background: #bfbfbf; }
-    .tp-ttd td.ruang { height: 15mm; vertical-align: bottom; border-bottom: none; }
+    .tp-ttd td.ruang { height: 22mm; vertical-align: bottom; border-bottom: none; }
     .tp-ttd tr.jab td { border-top: 0.6pt solid #000; }
-    .tp-potong { border-top: 1.2pt dotted #000; margin: 3mm 0 2.5mm; }
-    .tp-ho { font-weight: 700; font-style: italic; text-decoration: underline; margin-bottom: 2.5mm; }
-    .tp-hit { border-collapse: collapse; margin-bottom: 4mm; }
-    .tp-hit td { padding: 0.1mm 0; line-height: 1.32; white-space: nowrap; vertical-align: top; }
+    .tp-potong { border-top: 1.2pt dotted #000; margin: 2.5mm 0 2mm; }
+    .tp-ho { font-weight: 700; font-style: italic; text-decoration: underline; margin-bottom: 1.5mm; }
+    .tp-hit { border-collapse: collapse; margin-bottom: 3mm; }
+    .tp-hit td { padding: 0; line-height: 1.15; white-space: nowrap; vertical-align: top; }
     .tp-hit td.lbl { width: 37mm; }
     .tp-hit td.lbl2 { width: 55mm; }
     .tp-hit td.total { text-align: right; font-weight: 700; padding-right: 3mm; }
