@@ -627,7 +627,7 @@ function halDaftar(pg) {
   const u = UI.daftar;
   const semua = L.gabungPengajuan(DATA.cuti, DATA.riwayat, DATA.stafMap, tipeNama);
   const tahunAda = [...new Set([new Date().getFullYear(),
-    ...semua.map(r => +String(r.mulai || r.tgl_pengajuan || '').slice(0, 4)).filter(Boolean)])].sort((a, b) => b - a);
+    ...semua.map(r => +String(r.tgl_pengajuan || r.mulai || '').slice(0, 4)).filter(Boolean)])].sort((a, b) => b - a);
   const chips = (id, pilihan, nilai) => `<div class="chips" id="${id}">${pilihan.map(([v, l]) =>
     `<button data-v="${v}" class="${nilai === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   pg.innerHTML = `<div class="g"><div class="c wide">

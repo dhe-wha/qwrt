@@ -84,11 +84,11 @@
     return baris.sort((a, b) => (b.tgl_pengajuan || '').localeCompare(a.tgl_pengajuan || '') || (b.mulai || '').localeCompare(a.mulai || ''));
   }
 
-  /** Saring daftar gabungan. tahun dari mulai (atau tgl_pengajuan bila mulai kosong);
+  /** Saring daftar gabungan. tahun dari tgl_pengajuan (atau mulai bila tgl_pengajuan kosong);
       status 'aktif' = semua yang tidak batal; sumber 'web' | 'bioku' | ''. */
   function saringDaftar(baris, { tahun = '', status = '', cari = '', sumber = '' } = {}) {
     return baris.filter(r =>
-      (!tahun || String(r.mulai || r.tgl_pengajuan || '').startsWith(tahun)) &&
+      (!tahun || String(r.tgl_pengajuan || r.mulai || '').startsWith(tahun)) &&
       (!status || (status === 'batal' ? r.batal : !r.batal)) &&
       (!sumber || r.sumber === sumber) &&
       saringStaf([r], cari).length > 0);

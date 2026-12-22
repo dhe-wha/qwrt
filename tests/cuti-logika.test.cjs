@@ -69,9 +69,16 @@ test('gabung: nama staf riwayat Bioku diambil dari data staf', () => {
   const r = L.gabungPengajuan(WEB, BIOKU, STAF, TIPEN);
   assert.equal(r[3].nama, 'Budi');
 });
-test('saringDaftar: tahun memakai mulai, atau tgl pengajuan bila mulai kosong', () => {
+test('saringDaftar: tahun memakai tgl pengajuan, bukan mulai', () => {
   const r = L.gabungPengajuan(WEB, BIOKU, STAF, TIPEN);
   assert.deepEqual(L.saringDaftar(r, { tahun: '2025', status: '', cari: '' }).map(x => x.id), [102]);
+  const lintas = L.gabungPengajuan([{ ...WEB[0], id: 9, tgl_pengajuan: '2026-12-22', mulai: '2027-01-02', sampai: '2027-01-04' }], [], STAF, TIPEN);
+  assert.deepEqual(L.saringDaftar(lintas, { tahun: '2026' }).map(x => x.id), [9]);
+  assert.deepEqual(L.saringDaftar(lintas, { tahun: '2027' }).map(x => x.id), []);
+});
+test('saringDaftar: tahun memakai mulai bila tgl pengajuan kosong', () => {
+  const r = L.gabungPengajuan([{ ...WEB[0], id: 10, tgl_pengajuan: null }], [], STAF, TIPEN);
+  assert.deepEqual(L.saringDaftar(r, { tahun: '2026' }).map(x => x.id), [10]);
 });
 test('saringDaftar: status aktif = semua yang tidak batal, dari kedua sumber', () => {
   const r = L.gabungPengajuan(WEB, BIOKU, STAF, TIPEN);
