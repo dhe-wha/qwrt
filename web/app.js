@@ -641,7 +641,7 @@ function halDaftar(pg) {
     <div class="tblwrap" id="dTabel" data-per-hal></div><div class="pager" id="dHal"></div></div></div>`;
 
   // tabel dibagi per halaman, PER_HAL baris tiap halaman
-  const PER_HAL = 10;
+  const PER_HAL = 8;
   const isi = () => {
     const cocok = L.saringDaftar(semua, u);
     const jmlHal = Math.max(1, Math.ceil(cocok.length / PER_HAL));
@@ -658,7 +658,7 @@ function halDaftar(pg) {
         <td><b>${esc(c.nama)}</b><div class="dsub">${esc(c.no_karyawan)}</div></td>
         <td class="wrap">${esc(c.tipe)}</td><td>${L.formatTanggal(c.mulai)}</td><td>${L.formatTanggal(c.sampai)}</td>
         <td class="r">${c.jumlah_hari ?? '-'}</td>
-        <td class="wrap m">${esc(c.keterangan || '')}${c.delegasi ? `<div class="dsub">Delegasi: ${esc(c.delegasi)}</div>` : ''}</td>
+        <td class="wrap m ket">${esc(c.keterangan || '')}${c.delegasi ? `<div class="dsub">Delegasi: ${esc(c.delegasi)}</div>` : ''}</td>
         <td><span class="st ${c.sumber === 'web' ? 'info' : 'mut'}">${c.sumber === 'web' ? 'Web' : 'Bioku'}</span></td>
         <td><span class="st ${c.batal ? 'mut' : 'ok'}">${esc(c.statusLabel)}</span></td>
         <td class="aksi"><button class="mbtn" data-lihat>Lihat</button>${c.bisaEdit ? ' <button class="mbtn" data-edit>Edit</button>' : ''}${c.bisaBatal ? ' <button class="mbtn bad" data-batal>Batalkan</button>' : ''}</td></tr>`).join('')}
