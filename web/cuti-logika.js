@@ -60,7 +60,7 @@
   /** Satukan pengajuan web dan riwayat Bioku jadi satu daftar berbentuk sama.
       web: baris pengajuan_cuti (kode tipe Bioku, status draft/dicetak/batal); bioku: baris riwayat_bioku;
       staf: Map no_karyawan → {nama, nik}; tipeNama(kode) → nama tipe dari master.
-      Urut tanggal mulai terbaru; tanpa tanggal di akhir. Hanya pengajuan web yang belum batal bisa
+      Urut tanggal diajukan terbaru (seri: mulai terbaru); tanpa tanggal di akhir. Hanya pengajuan web yang belum batal bisa
       diedit/dibatalkan; riwayat Bioku baca saja. */
   function gabungPengajuan(web, bioku, staf, tipeNama) {
     const nama = k => (tipeNama && tipeNama(k)) || k;
@@ -81,7 +81,7 @@
         jumlah_hari: b.jumlah_hari, keterangan: b.keterangan, delegasi: b.delegasi, status: b.status,
         statusLabel: LABEL_STATUS[b.status] || b.status || '-', batal: b.status === 'batal', bisaBatal: false, bisaEdit: false });
     }
-    return baris.sort((a, b) => (b.mulai || '').localeCompare(a.mulai || '') || (b.tgl_pengajuan || '').localeCompare(a.tgl_pengajuan || ''));
+    return baris.sort((a, b) => (b.tgl_pengajuan || '').localeCompare(a.tgl_pengajuan || '') || (b.mulai || '').localeCompare(a.mulai || ''));
   }
 
   /** Saring daftar gabungan. tahun dari mulai (atau tgl_pengajuan bila mulai kosong);
