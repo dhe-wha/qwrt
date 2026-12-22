@@ -336,7 +336,7 @@ const formKosong = () => ({ id: null, no: '', cari: '', tgl_pengajuan: hariIni()
   keterangan: '', delegasi: '', no_telp: '', catatan_hrd: '', status: 'draft', saldo_awal: 0, sisa_saldo: 0, asli_hari: null });
 const UI = {  // keadaan isian yang bertahan saat data dimuat ulang
   form: formKosong(),
-  daftar: { cari: '', tahun: String(new Date().getFullYear()), status: 'aktif', sumber: '' },
+  daftar: { cari: '', tahun: String(new Date().getFullYear()), status: 'aktif', sumber: '', hal: 1 },
   staf: { cari: '', status: 'Aktif', edit: null, detail: null, kel: null },  // kel: 'baru' | 'b:<id Bioku>' | 'w:<id web>'
   setting: { no: '' },
   dokumen: { jenis: 'F-TPCT', cari: '', tahun: '', status: '', edit: null },
@@ -352,7 +352,8 @@ function batasBaris() {
   if (document.documentElement.classList.contains('hp')) return;   // versi HP: tabel jadi kartu
   document.querySelectorAll('#pages .tblwrap, #pages .kh-wrap').forEach(w => {
     const t = w.querySelector('table'), rows = t && t.tBodies[0] ? t.tBodies[0].rows : [];
-    if (rows.length <= BARIS_TAMPIL) { w.style.maxHeight = ''; return; }
+    // tabel berhalaman (data-per-hal) sudah pendek: tampil utuh, tanpa batas 8 baris
+    if (rows.length <= BARIS_TAMPIL || w.hasAttribute('data-per-hal')) { w.style.maxHeight = ''; return; }
     let h = t.tHead ? t.tHead.offsetHeight : 0;
     for (let i = 0; i < BARIS_TAMPIL; i++) h += rows[i].offsetHeight;
     w.style.maxHeight = (h + (w.offsetHeight - w.clientHeight)) + 'px';   // + scrollbar bawah & garis tepi
@@ -637,10 +638,19 @@ function halDaftar(pg) {
       ${chips('dSumber', [['', 'Semua sumber'], ['web', 'Web'], ['bioku', 'Bioku']], u.sumber)}
       ${chips('dStatus', [['aktif', 'Belum batal'], ['batal', 'Batal'], ['', 'Semua']], u.status)}
     </div>
-    <div class="tblwrap" id="dTabel"></div></div></div>`;
+    <div class="tblwrap" id="dTabel" data-per-hal></div><div class="pager" id="dHal"></div></div></div>`;
 
+  // tabel dibagi per halaman, PER_HAL baris tiap halaman
+  const PER_HAL = 10;
   const isi = () => {
-    const rows = L.saringDaftar(semua, u);
+    const cocok = L.saringDaftar(semua, u);
+    const jmlHal = Math.max(1, Math.ceil(cocok.length / PER_HAL));
+    u.hal = Math.min(Math.max(1, u.hal || 1), jmlHal);
+    const dari = (u.hal - 1) * PER_HAL, rows = cocok.slice(dari, dari + PER_HAL);
+    pg.querySelector('#dHal').innerHTML = cocok.length > PER_HAL ? `<span class="dsub">${dari + 1}–${dari + rows.length} dari ${cocok.length}</span>
+      <button class="mbtn" data-hal="-1"${u.hal === 1 ? ' disabled' : ''}>‹ Sebelumnya</button>
+      <span class="dsub">Halaman ${u.hal} / ${jmlHal}</span>
+      <button class="mbtn" data-hal="1"${u.hal === jmlHal ? ' disabled' : ''}>Berikutnya ›</button>` : '';
     pg.querySelector('#dTabel').innerHTML = rows.length ? `<table class="t"><thead><tr>
         <th>DIAJUKAN</th><th>STAF</th><th>TIPE</th><th>MULAI</th><th>SAMPAI</th><th class="r">HARI</th><th>KETERANGAN</th><th>SUMBER</th><th>STATUS</th><th></th></tr></thead><tbody>
       ${rows.map(c => `<tr data-id="${c.id}" data-sumber="${c.sumber}">
@@ -656,11 +666,15 @@ function halDaftar(pg) {
   };
   isi();
 
-  pg.querySelector('#dCari').addEventListener('input', e => { u.cari = e.target.value; isi(); });
-  pg.querySelector('#dTahun').addEventListener('change', e => { u.tahun = e.target.value; isi(); });
+  pg.querySelector('#dCari').addEventListener('input', e => { u.cari = e.target.value; u.hal = 1; isi(); });
+  pg.querySelector('#dTahun').addEventListener('change', e => { u.tahun = e.target.value; u.hal = 1; isi(); });
+  pg.querySelector('#dHal').addEventListener('click', e => {
+    const b = e.target.closest('[data-hal]'); if (!b || b.disabled) return;
+    u.hal += Number(b.dataset.hal); isi();
+  });
   [['#dSumber', 'sumber'], ['#dStatus', 'status']].forEach(([sel, k]) => pg.querySelector(sel).addEventListener('click', e => {
     const b = e.target.closest('[data-v]'); if (!b) return;
-    u[k] = b.dataset.v;
+    u[k] = b.dataset.v; u.hal = 1;
     pg.querySelectorAll(sel + ' button').forEach(x => x.classList.toggle('on', x === b));
     isi();
   }));

@@ -510,6 +510,10 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}
 .t td.wrap{white-space:normal;min-width:160px}
 .kosong{padding:26px 10px;text-align:center;color:var(--mut);font-size:13px}
 .mbtn{padding:6px 11px;border-radius:10px;font-size:12px;font-weight:700;background:rgba(255,255,255,.08);border:1px solid var(--line)}
+.mbtn:disabled{opacity:.4;cursor:default}
+/* nomor halaman di bawah tabel (Daftar Pengajuan) */
+.pager{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding-top:12px}
+.pager:empty{display:none}
 .mbtn:hover{background:rgba(255,255,255,.16)}
 .mbtn.bad{color:#fca5a5}
 .mbtn.ya{background:#ef4444;border-color:transparent;color:#fff}
