@@ -102,7 +102,7 @@ test('terapkanStafWeb: nilai web menimpa, kolom null ikut Bioku, asli dicatat', 
 });
 test('penimpaDari: hanya yang berbeda dari Bioku disimpan; sama/kosong = ikut Bioku', () => {
   const p = L.penimpaDari(STAF_B[0], { status: 'Aktif', jabatan: ' Kepala ', departemen: '', atasan_1_nama: 'Budi', atasan_2_nama: 'Cici', tgl_join: '2020-01-06' });
-  assert.deepEqual(p.row, { no_karyawan: 'S1', status: null, jabatan: 'Kepala', departemen: null, atasan_1_nama: null, atasan_2_nama: 'Cici', tgl_join: null,
+  assert.deepEqual(p.row, { no_karyawan: 'S1', status: null, jabatan: 'Kepala', departemen: null, atasan_1_nama: null, atasan_2_nama: 'Cici', tgl_join: null, tgl_diangkat: null,
     no_bpjs_tk: null, no_bpjs_kes: null, no_inhealth: null, asal_rekrut: null, status_keluarga: null });
   assert.equal(p.kosong, false);
   assert.equal(L.penimpaDari(STAF_B[0], { status: 'Aktif', jabatan: 'Staff', departemen: 'HR', atasan_1_nama: 'Budi', atasan_2_nama: '', tgl_join: '2020-01-06' }).kosong, true);
@@ -321,4 +321,10 @@ test('barisStafBaru: isi wajib, nomor kembar, baris bertanda', () => {
   assert.equal(row.no_karyawan, 'BJA-2'); assert.equal(row.nama, 'Budi'); assert.equal(row.nik, null);
   assert.equal(row.ditambah_pada, kini); assert.equal(row.disinkron_pada, kini); assert.equal(row.status, 'Aktif');
   assert.equal(L.barisStafBaru({ ...isi, status: 'Non Aktif' }, ada, kini).row.status, 'Non Aktif');
+});
+test('penimpaDari: tanggal pengangkatan berbeda dari Bioku disimpan, sama = ikut Bioku', () => {
+  const b = { no_karyawan: 'S9', tgl_join: '2015-03-01', tgl_diangkat: '2020-01-01' };
+  assert.equal(L.penimpaDari(b, { tgl_join: '2015-03-01', tgl_diangkat: '2021-06-01' }).row.tgl_diangkat, '2021-06-01');
+  assert.equal(L.penimpaDari(b, { tgl_join: '2015-03-01', tgl_diangkat: '2020-01-01' }).kosong, true);
+  assert.equal(L.terapkanStafWeb([b], [{ no_karyawan: 'S9', tgl_diangkat: '2021-06-01' }])[0].tgl_diangkat, '2021-06-01');
 });

@@ -701,12 +701,12 @@ function halDaftar(pg) {
 
 // ---------- Data Staf ----------
 const LABEL_KOLOM = { status: 'Status', jabatan: 'Jabatan', departemen: 'Departemen', atasan_1_nama: 'Atasan 1',
-  atasan_2_nama: 'Atasan 2', tgl_join: 'Tanggal masuk',
+  atasan_2_nama: 'Atasan 2', tgl_join: 'Tanggal masuk', tgl_diangkat: 'Tanggal pengangkatan',
   no_bpjs_tk: 'No BPJS Ketenagakerjaan', no_bpjs_kes: 'No BPJS Kesehatan', no_inhealth: 'No Mandiri Inhealth', asal_rekrut: 'Asal rekrut', status_keluarga: 'Status keluarga' };
 function panelEditStaf(no) {
   const s = DATA.stafMap.get(no), b = DATA.stafBioku.find(x => x.no_karyawan === no);
   if (!s || !b) return '';
-  const tampil = (k, v) => k === 'tgl_join' ? L.formatTanggal(v) : (v || '-');
+  const tampil = (k, v) => k === 'tgl_join' || k === 'tgl_diangkat' ? L.formatTanggal(v) : (v || '-');
   const asal = k => `<small class="m">Bioku: ${esc(tampil(k, L.dasarBioku(b, k)))}${s._web.includes(k) ? ' · <b class="webtag">diubah di web</b>' : ''}</small>`;
   const deps = [...new Set(DATA.stafBioku.map(x => x.departemen).filter(Boolean))].sort();
   const nama = [...new Set(DATA.stafBioku.map(x => x.nama).filter(Boolean))].sort();
@@ -716,6 +716,7 @@ function panelEditStaf(no) {
       <div class="fld2"><label for="eStatus">Status ${asal('status')}</label><select id="eStatus">${['Aktif', 'Non Aktif'].map(v =>
         `<option${(s.status === v || (v === 'Non Aktif' && s.status !== 'Aktif')) ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
       <div class="fld2"><label for="eTgl">Tanggal masuk ${asal('tgl_join')}</label><input id="eTgl" type="date" value="${esc(s.tgl_join || '')}"></div>
+      <div class="fld2"><label for="eAngkat">Tanggal pengangkatan ${asal('tgl_diangkat')}</label><input id="eAngkat" type="date" value="${esc(s.tgl_diangkat || '')}"></div>
       <div class="fld2"><label for="eJab">Jabatan ${asal('jabatan')}</label><input id="eJab" value="${esc(s.jabatan || '')}"></div>
       <div class="fld2"><label for="eDep">Departemen ${asal('departemen')}</label><input id="eDep" list="lDep" value="${esc(s.departemen || '')}"></div>
       <div class="fld2"><label for="eAt1">Atasan 1 ${asal('atasan_1_nama')}</label><input id="eAt1" list="lNama" value="${esc(s.atasan_1_nama || '')}"></div>
@@ -748,6 +749,7 @@ function panelTambahStaf() {
       <div class="fld2"><label for="tPt">PT</label><select id="tPt" required><option value="">-</option>${pt.map(([k, n]) => `<option value="${esc(k)}">${esc(k)}${n && n !== k ? ' — ' + esc(n) : ''}</option>`).join('')}</select></div>
       <div class="fld2"><label for="tJk">JK</label><select id="tJk"><option value="">-</option>${jk.map(v => `<option>${esc(v)}</option>`).join('')}</select></div>
       <div class="fld2"><label for="tTgl">Tanggal masuk</label><input id="tTgl" type="date" required></div>
+      <div class="fld2"><label for="tAngkat">Tanggal pengangkatan</label><input id="tAngkat" type="date"></div>
       <div class="fld2"><label for="tDep">Departemen</label><input id="tDep" list="tlDep"></div>
       <div class="fld2"><label for="tJab">Jabatan</label><input id="tJab"></div>
       <div class="fld2"><label for="tAt1">Atasan 1</label><input id="tAt1" list="tlNama"></div>
@@ -795,7 +797,7 @@ function panelDetailStaf(no) {
   return `<div class="c wide" id="panelDetail"><div class="hrow"><div><h3>${esc(s.nama)}</h3>
       <div class="dsub">${esc(s.no_karyawan)} · NIK ${esc(s.nik || '-')} · ${esc(DATA.pt.get(s.perusahaan) || s.perusahaan || '-')}</div></div></div>
     <div class="detail2">
-      <div>${kv('Departemen', s.departemen)}${kv('Jabatan', s.jabatan)}${kv('Status', s.status)}${kv('Tanggal masuk', L.formatTanggal(s.tgl_join))}
+      <div>${kv('Departemen', s.departemen)}${kv('Jabatan', s.jabatan)}${kv('Status', s.status)}${kv('Tanggal masuk', L.formatTanggal(s.tgl_join), 'tgl_join')}${kv('Tanggal pengangkatan', L.formatTanggal(s.tgl_diangkat), 'tgl_diangkat')}
         ${kv('Atasan 1', s.atasan_1_nama)}${kv('Atasan 2', s.atasan_2_nama)}</div>
       <div>${kv('No BPJS Ketenagakerjaan', s.no_bpjs_tk, 'no_bpjs_tk')}${kv('No BPJS Kesehatan', s.no_bpjs_kes, 'no_bpjs_kes')}${kv('No Mandiri Inhealth', s.no_inhealth, 'no_inhealth')}${kv('Asal rekrut', s.asal_rekrut, 'asal_rekrut')}${kv('Status keluarga', s.status_keluarga, 'status_keluarga')}</div>
     </div>
@@ -846,7 +848,7 @@ function halStaf(pg) {
       e.preventDefault();
       const v = id => pg.querySelector(id).value, psn = pg.querySelector('#tPesan');
       const h = L.barisStafBaru({ no_karyawan: v('#tNo'), nama: v('#tNama'), nik: v('#tNik'), perusahaan: v('#tPt'), jk: v('#tJk'),
-        tgl_join: v('#tTgl'), departemen: v('#tDep'), jabatan: v('#tJab'), atasan_1_nama: v('#tAt1'), atasan_2_nama: v('#tAt2'),
+        tgl_join: v('#tTgl'), tgl_diangkat: v('#tAngkat'), departemen: v('#tDep'), jabatan: v('#tJab'), atasan_1_nama: v('#tAt1'), atasan_2_nama: v('#tAt2'),
         status: v('#tStatus') }, DATA.staf, new Date().toISOString());
       if (h.galat) { psn.textContent = h.galat; psn.classList.add('bad'); return; }
       const btn = tf.querySelector('[type=submit]'); btn.disabled = true;
@@ -965,7 +967,7 @@ function halStaf(pg) {
     e.preventDefault();
     const v = id => pg.querySelector(id).value;
     const { row, kosong } = L.penimpaDari(asli, { status: v('#eStatus'), jabatan: v('#eJab'), departemen: v('#eDep'),
-      atasan_1_nama: v('#eAt1'), atasan_2_nama: v('#eAt2'), tgl_join: v('#eTgl'),
+      atasan_1_nama: v('#eAt1'), atasan_2_nama: v('#eAt2'), tgl_join: v('#eTgl'), tgl_diangkat: v('#eAngkat'),
       no_bpjs_tk: v('#eTk'), no_bpjs_kes: v('#eKes'), no_inhealth: v('#eInh'), asal_rekrut: v('#eAsal'), status_keluarga: v('#eStKel').toUpperCase() });
     const q = kosong
       ? sb.from('staf_web').delete().eq('no_karyawan', u.edit)

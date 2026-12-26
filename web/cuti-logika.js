@@ -97,7 +97,7 @@
 
   /* ---------- penimpa data staf dari web (tabel staf_web) ----------
      Kolom yang bisa diubah di web; nilai null = ikut Bioku. Sinkron tidak menyentuh penimpa. */
-  const KOLOM_WEB = ['status', 'jabatan', 'departemen', 'atasan_1_nama', 'atasan_2_nama', 'tgl_join',
+  const KOLOM_WEB = ['status', 'jabatan', 'departemen', 'atasan_1_nama', 'atasan_2_nama', 'tgl_join', 'tgl_diangkat',
     'no_bpjs_tk', 'no_bpjs_kes', 'no_inhealth', 'asal_rekrut', 'status_keluarga'];
   // Status pajak Bioku/ERP (M2, S0, K/1, TK/0) ke format form transport: K0–K3, TK (tanpa anak), TK1–TK3.
   function statusKeluargaPajak(v) {
@@ -149,7 +149,7 @@
     if (!v('tgl_join')) return { galat: 'Tanggal masuk wajib diisi.' };
     if ((stafAda || []).some(s => String(s.no_karyawan).toUpperCase() === no)) return { galat: `No karyawan ${no} sudah ada di Data Staf.` };
     const row = { no_karyawan: no, status: v('status') === 'Non Aktif' ? 'Non Aktif' : 'Aktif', ditambah_pada: kini, disinkron_pada: kini };
-    for (const k of ['nik', 'nama', 'perusahaan', 'departemen', 'jabatan', 'tgl_join', 'jk', 'atasan_1_nama', 'atasan_2_nama']) row[k] = v(k) || null;
+    for (const k of ['nik', 'nama', 'perusahaan', 'departemen', 'jabatan', 'tgl_join', 'tgl_diangkat', 'jk', 'atasan_1_nama', 'atasan_2_nama']) row[k] = v(k) || null;
     return { row };
   }
 
