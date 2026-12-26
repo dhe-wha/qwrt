@@ -303,3 +303,22 @@ test('barisKeluargaWeb: tanda kuliah disimpan; tanpa perubahan lain dari Bioku t
   assert.equal(L.barisKeluargaWeb('S1', { ...isi, kuliah: false }, null).row.kuliah, null);
   assert.equal(L.gabungKeluarga([asli], [{ id: 9, bioku_id: 5, ...isi, kuliah: true }])[0].kuliah, true);
 });
+
+test('dariWeb: tanda ditambah_pada sama dengan disinkron_pada', () => {
+  assert.equal(L.dariWeb({ ditambah_pada: '2026-12-26T02:00:00+00:00', disinkron_pada: '2026-12-26T02:00:00.000Z' }), true);
+  assert.equal(L.dariWeb({ ditambah_pada: '2026-12-26T02:00:00Z', disinkron_pada: '2026-12-27T01:00:00Z' }), false); // sudah disinkron Bioku
+  assert.equal(L.dariWeb({ ditambah_pada: null, disinkron_pada: '2026-12-27T01:00:00Z' }), false);
+});
+test('barisStafBaru: isi wajib, nomor kembar, baris bertanda', () => {
+  const ada = [{ no_karyawan: 'BJA-1' }], kini = '2026-12-26T02:00:00.000Z';
+  const isi = { no_karyawan: ' bja-2 ', nama: 'Budi ', perusahaan: 'BJA', tgl_join: '2026-12-01', nik: '', status: 'Aktif' };
+  assert.match(L.barisStafBaru({ ...isi, no_karyawan: '' }, ada, kini).galat, /No karyawan/);
+  assert.match(L.barisStafBaru({ ...isi, nama: ' ' }, ada, kini).galat, /Nama/);
+  assert.match(L.barisStafBaru({ ...isi, perusahaan: '' }, ada, kini).galat, /PT/);
+  assert.match(L.barisStafBaru({ ...isi, tgl_join: '' }, ada, kini).galat, /Tanggal masuk/);
+  assert.match(L.barisStafBaru({ ...isi, no_karyawan: 'bja-1' }, ada, kini).galat, /sudah ada/);
+  const { row } = L.barisStafBaru(isi, ada, kini);
+  assert.equal(row.no_karyawan, 'BJA-2'); assert.equal(row.nama, 'Budi'); assert.equal(row.nik, null);
+  assert.equal(row.ditambah_pada, kini); assert.equal(row.disinkron_pada, kini); assert.equal(row.status, 'Aktif');
+  assert.equal(L.barisStafBaru({ ...isi, status: 'Non Aktif' }, ada, kini).row.status, 'Non Aktif');
+});

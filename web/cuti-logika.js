@@ -135,6 +135,24 @@
     return { row, kosong };
   }
 
+  /* ---------- staf yang ditambah di web (migrasi 017) ----------
+     Bertanda ditambah_pada = disinkron_pada saat ditambah; begitu Bioku menyinkron nomor yang sama,
+     disinkron_pada bergeser dan baris itu kembali dianggap data Bioku. */
+  const dariWeb = s => !!(s && s.ditambah_pada && s.disinkron_pada && Date.parse(s.ditambah_pada) === Date.parse(s.disinkron_pada));
+  // Baris insert staf baru dari isian form; galat bila wajib kosong atau nomor sudah dipakai.
+  function barisStafBaru(isian, stafAda, kini) {
+    const v = k => String(isian[k] ?? '').trim();
+    const no = v('no_karyawan').toUpperCase();
+    if (!no) return { galat: 'No karyawan wajib diisi.' };
+    if (!v('nama')) return { galat: 'Nama wajib diisi.' };
+    if (!v('perusahaan')) return { galat: 'PT wajib dipilih.' };
+    if (!v('tgl_join')) return { galat: 'Tanggal masuk wajib diisi.' };
+    if ((stafAda || []).some(s => String(s.no_karyawan).toUpperCase() === no)) return { galat: `No karyawan ${no} sudah ada di Data Staf.` };
+    const row = { no_karyawan: no, status: v('status') === 'Non Aktif' ? 'Non Aktif' : 'Aktif', ditambah_pada: kini, disinkron_pada: kini };
+    for (const k of ['nik', 'nama', 'perusahaan', 'departemen', 'jabatan', 'tgl_join', 'jk', 'atasan_1_nama', 'atasan_2_nama']) row[k] = v(k) || null;
+    return { row };
+  }
+
 
   /* ---------- Monitoring Dokumen (dokumen_staf) ----------
      Status tidak disimpan: Dibuat sampai tanggal kirim/ajukan terisi, lalu Dikirim (F-TPCT) / Diajukan. */
@@ -316,6 +334,6 @@
     return { row };
   }
 
-  return { hitungHari, saringStaf, formatTanggal, ambilSemua, gabungPengajuan, saringDaftar, KOLOM_WEB, dasarBioku, statusKeluargaPajak, terapkanStafWeb, penimpaDari,
+  return { hitungHari, saringStaf, formatTanggal, ambilSemua, gabungPengajuan, saringDaftar, KOLOM_WEB, dasarBioku, statusKeluargaPajak, terapkanStafWeb, penimpaDari, dariWeb, barisStafBaru,
     JENIS_DOK, statusDokumen, saringDokumen, ulangTahun, jatuhTempoTransport, jatuhTempoDokumen, HAK_DOK, hakDokumen, barisHak, KOLOM_KEL, gabungKeluarga, barisKeluargaWeb, tanggalAjuan, laporanKehadiran };
 });

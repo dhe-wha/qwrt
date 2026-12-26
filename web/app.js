@@ -134,7 +134,7 @@ async function muatData() {
   const { data: sy } = await sb.from('pengguna').select('*').limit(1);
   DATA.saya = (sy && sy[0]) || null;
   DATA.atur = Object.fromEntries(ra.map(r => [r.kunci, r.nilai || '']));
-  const akhir = DATA.staf.reduce((a, s) => (s.disinkron_pada > a ? s.disinkron_pada : a), '');
+  const akhir = DATA.staf.reduce((a, s) => (!L.dariWeb(s) && s.disinkron_pada > a ? s.disinkron_pada : a), '');
   $('#nStaf').textContent = `${DATA.staf.filter(s => s.status === 'Aktif').length} staf aktif`;
   $('#tglSinkron').textContent = akhir ? 'sinkron ' + L.formatTanggal(akhir) : 'belum pernah sinkron';
   render();
@@ -337,7 +337,7 @@ const formKosong = () => ({ id: null, no: '', cari: '', tgl_pengajuan: hariIni()
 const UI = {  // keadaan isian yang bertahan saat data dimuat ulang
   form: formKosong(),
   daftar: { cari: '', tahun: String(new Date().getFullYear()), status: 'aktif', sumber: '', hal: 1 },
-  staf: { cari: '', status: 'Aktif', edit: null, detail: null, kel: null },  // kel: 'baru' | 'b:<id Bioku>' | 'w:<id web>'
+  staf: { cari: '', status: 'Aktif', edit: null, detail: null, kel: null, baru: false },  // kel: 'baru' | 'b:<id Bioku>' | 'w:<id web>'
   setting: { no: '' },
   dokumen: { jenis: 'F-TPCT', cari: '', tahun: '', status: '', edit: null },
   transport: { cari: '', status: 'perlu' },
@@ -711,7 +711,7 @@ function panelEditStaf(no) {
   const deps = [...new Set(DATA.stafBioku.map(x => x.departemen).filter(Boolean))].sort();
   const nama = [...new Set(DATA.stafBioku.map(x => x.nama).filter(Boolean))].sort();
   return `<div class="c wide" id="panelEdit"><div class="hrow"><div><h3>Ubah data staf — ${esc(s.nama)}</h3>
-      <div class="dsub">${esc(s.no_karyawan)}${s.nik ? ' · NIK ' + esc(s.nik) : ''}. Perubahan disimpan di web dan tidak ditimpa sinkron; nama, NIK, dan PT tetap mengikuti Bioku.</div></div></div>
+      <div class="dsub">${esc(s.no_karyawan)}${s.nik ? ' · NIK ' + esc(s.nik) : ''}. Perubahan disimpan di web dan tidak ditimpa sinkron; ${L.dariWeb(s) ? 'nama, NIK, dan PT staf yang ditambah di web tidak bisa diubah di sini' : 'nama, NIK, dan PT tetap mengikuti Bioku'}.</div></div></div>
     <form id="eForm" class="frm" autocomplete="off">
       <div class="fld2"><label for="eStatus">Status ${asal('status')}</label><select id="eStatus">${['Aktif', 'Non Aktif'].map(v =>
         `<option${(s.status === v || (v === 'Non Aktif' && s.status !== 'Aktif')) ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
@@ -731,6 +731,33 @@ function panelEditStaf(no) {
         <button class="pbtn" type="submit">${ic('check')}Simpan</button>
         <button class="pbtn sek" type="button" id="eKembali"${s._web.length ? '' : ' disabled'}>${ic('refresh')}Kembalikan semua ke Bioku</button>
         <button class="pbtn sek" type="button" id="eTutup">Tutup</button></div></div>
+    </form></div>`;
+}
+
+function panelTambahStaf() {
+  const unik = a => [...new Set(a.filter(Boolean))].sort();
+  const deps = unik(DATA.stafBioku.map(x => x.departemen)), nama = unik(DATA.stafBioku.map(x => x.nama));
+  const jk = unik([...DATA.stafBioku.map(x => x.jk), ...DATA.tipe.map(t => t.khusus_jk)]);
+  const pt = [...DATA.pt.keys()].length ? [...DATA.pt.entries()] : unik(DATA.stafBioku.map(x => x.perusahaan)).map(k => [k, k]);
+  return `<div class="c wide" id="panelTambah"><div class="hrow"><div><h3>Tambah staf</h3>
+      <div class="dsub">Untuk staf yang belum ada di Bioku. Bila nanti Bioku punya no karyawan yang sama, data staf ini ditimpa data Bioku saat sinkron.</div></div></div>
+    <form id="tForm" class="frm" autocomplete="off">
+      <div class="fld2"><label for="tNo">No karyawan</label><input id="tNo" required placeholder="mis. BJA-26xxxxxx"></div>
+      <div class="fld2"><label for="tNama">Nama</label><input id="tNama" required></div>
+      <div class="fld2"><label for="tNik">NIK</label><input id="tNik"></div>
+      <div class="fld2"><label for="tPt">PT</label><select id="tPt" required><option value="">-</option>${pt.map(([k, n]) => `<option value="${esc(k)}">${esc(k)}${n && n !== k ? ' — ' + esc(n) : ''}</option>`).join('')}</select></div>
+      <div class="fld2"><label for="tJk">JK</label><select id="tJk"><option value="">-</option>${jk.map(v => `<option>${esc(v)}</option>`).join('')}</select></div>
+      <div class="fld2"><label for="tTgl">Tanggal masuk</label><input id="tTgl" type="date" required></div>
+      <div class="fld2"><label for="tDep">Departemen</label><input id="tDep" list="tlDep"></div>
+      <div class="fld2"><label for="tJab">Jabatan</label><input id="tJab"></div>
+      <div class="fld2"><label for="tAt1">Atasan 1</label><input id="tAt1" list="tlNama"></div>
+      <div class="fld2"><label for="tAt2">Atasan 2</label><input id="tAt2" list="tlNama"></div>
+      <div class="fld2"><label for="tStatus">Status</label><select id="tStatus"><option>Aktif</option><option>Non Aktif</option></select></div>
+      <datalist id="tlDep">${deps.map(d => `<option value="${esc(d)}">`).join('')}</datalist>
+      <datalist id="tlNama">${nama.map(d => `<option value="${esc(d)}">`).join('')}</datalist>
+      <div class="full"><div class="pesan" id="tPesan"></div><div class="tombol3">
+        <button class="pbtn" type="submit">${ic('check')}Tambah</button>
+        <button class="pbtn sek" type="button" id="tTutup">Batal</button></div></div>
     </form></div>`;
 }
 
@@ -788,10 +815,11 @@ function panelDetailStaf(no) {
 
 function halStaf(pg) {
   const u = UI.staf;
-  pg.innerHTML = `<div class="g">${u.edit ? panelEditStaf(u.edit) : u.detail ? panelDetailStaf(u.detail) : ''}<div class="c wide">
+  pg.innerHTML = `<div class="g">${u.baru ? panelTambahStaf() : u.edit ? panelEditStaf(u.edit) : u.detail ? panelDetailStaf(u.detail) : ''}<div class="c wide">
     <div class="alat">
       <label class="csearch">${ic('search')}<input id="sCari" placeholder="Cari nama, no karyawan, NIK..." value="${esc(u.cari)}"></label>
       <div class="chips" id="sStatus">${[['Aktif', 'Aktif'], ['lain', 'Tidak aktif'], ['', 'Semua']].map(([v, l]) => `<button data-v="${v}" class="${u.status === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <button class="mbtn" type="button" id="sTambah"${u.baru ? ' disabled' : ''}>${ic('plus')}Tambah staf</button>
     </div>
     <div class="tblwrap" id="sTabel"></div></div></div>`;
   const isi = () => {
@@ -800,7 +828,7 @@ function halStaf(pg) {
     pg.querySelector('#sTabel').innerHTML = rows.length ? `<table class="t"><thead><tr>
         <th>NO</th><th>NIK</th><th>NAMA</th><th>PT</th><th>DEPARTEMEN</th><th>JABATAN</th><th>STATUS</th><th class="r">SISA CT</th>${L.HAK_DOK.map(([, l, j]) => `<th class="cek" title="${j}">${l.toUpperCase()}</th>`).join('')}<th></th></tr></thead><tbody>
       ${rows.map(s => { const sd = DATA.saldo.get(s.no_karyawan); return `<tr data-no="${esc(s.no_karyawan)}"><td>${esc(s.no_karyawan)}</td><td>${esc(s.nik || '-')}</td>
-        <td><b>${esc(s.nama)}</b>${s._web.length ? `<div class="dsub webtag" title="${esc(s._web.map(k => LABEL_KOLOM[k]).join(', '))}">diubah di web</div>` : ''}</td>
+        <td><b>${esc(s.nama)}</b>${L.dariWeb(s) ? '<div class="dsub webtag">ditambah di web</div>' : ''}${s._web.length ? `<div class="dsub webtag" title="${esc(s._web.map(k => LABEL_KOLOM[k]).join(', '))}">diubah di web</div>` : ''}</td>
         <td>${esc(s.perusahaan || '-')}</td><td>${esc(s.departemen || '-')}</td><td>${esc(s.jabatan || '-')}</td>
         <td><span class="st ${s.status === 'Aktif' ? 'ok' : 'mut'}">${esc(s.status)}</span></td>
         <td class="r">${sd ? sd.sisa : 0}${sd && sd.sisa_bioku != null && sd.sisa_bioku !== sd.sisa ? `<div class="dsub">Bioku ${sd.sisa_bioku}</div>` : ''}</td>
@@ -809,6 +837,30 @@ function halStaf(pg) {
       </tbody></table>` : `<div class="kosong">${DATA.staf.length ? 'Tidak ada staf yang cocok.' : 'Belum ada data staf. Jalankan sinkron-staf.sh di WSL.'}</div>`;
   };
   isi();
+  const gulirAtas = () => pg.closest('.page')?.scrollTo({ top: 0, behavior: 'smooth' });
+  pg.querySelector('#sTambah').addEventListener('click', () => { u.baru = true; u.edit = null; u.detail = null; u.kel = null; render(); gulirAtas(); });
+  const tf = pg.querySelector('#tForm');
+  if (tf) {
+    pg.querySelector('#tTutup').addEventListener('click', () => { u.baru = false; render(); });
+    tf.addEventListener('submit', async e => {
+      e.preventDefault();
+      const v = id => pg.querySelector(id).value, psn = pg.querySelector('#tPesan');
+      const h = L.barisStafBaru({ no_karyawan: v('#tNo'), nama: v('#tNama'), nik: v('#tNik'), perusahaan: v('#tPt'), jk: v('#tJk'),
+        tgl_join: v('#tTgl'), departemen: v('#tDep'), jabatan: v('#tJab'), atasan_1_nama: v('#tAt1'), atasan_2_nama: v('#tAt2'),
+        status: v('#tStatus') }, DATA.staf, new Date().toISOString());
+      if (h.galat) { psn.textContent = h.galat; psn.classList.add('bad'); return; }
+      const btn = tf.querySelector('[type=submit]'); btn.disabled = true;
+      const { error } = await sb.from('staf').insert(h.row);
+      btn.disabled = false;
+      if (error) {
+        psn.textContent = error.code === '23505' ? `No karyawan ${h.row.no_karyawan} sudah ada.` : 'Gagal menambah: ' + error.message;
+        psn.classList.add('bad'); return;
+      }
+      toast2('Staf ' + h.row.nama + ' ditambah.');
+      u.baru = false; u.detail = h.row.no_karyawan; u.cari = '';
+      await muatData();
+    });
+  }
   pg.querySelector('#sCari').addEventListener('input', e => { u.cari = e.target.value; isi(); });
   pg.querySelector('#sStatus').addEventListener('click', e => {
     const b = e.target.closest('[data-v]'); if (!b) return;
@@ -891,8 +943,8 @@ function halStaf(pg) {
   pg.querySelector('#sTabel').addEventListener('click', e => {
     const tr = e.target.closest('tr[data-no]'); if (!tr) return;
     const no = tr.dataset.no;
-    if (!e.target.closest('button, input, label, a')) { u.detail = no; u.edit = null; u.kel = null; render(); pg.closest('.page')?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
-    if (e.target.closest('[data-edit]')) { u.detail = null; u.edit = no; u.kel = null; render(); pg.closest('.page')?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (!e.target.closest('button, input, label, a')) { u.detail = no; u.edit = null; u.kel = null; u.baru = false; render(); pg.closest('.page')?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (e.target.closest('[data-edit]')) { u.detail = null; u.edit = no; u.kel = null; u.baru = false; render(); pg.closest('.page')?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (e.target.closest('[data-kartu]')) {
       const kd = kartuData(no);
       if (kd) bukaModal({ judul: 'Kartu Cuti — ' + kd.kry.nama, html: K.kartuHtml(kd, KCTX()), bisaUbah: false });
