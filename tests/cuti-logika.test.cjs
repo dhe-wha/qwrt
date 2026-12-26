@@ -328,3 +328,14 @@ test('penimpaDari: tanggal pengangkatan berbeda dari Bioku disimpan, sama = ikut
   assert.equal(L.penimpaDari(b, { tgl_join: '2015-03-01', tgl_diangkat: '2020-01-01' }).kosong, true);
   assert.equal(L.terapkanStafWeb([b], [{ no_karyawan: 'S9', tgl_diangkat: '2021-06-01' }])[0].tgl_diangkat, '2021-06-01');
 });
+test('tanggal pengangkatan kosong = tanggal masuk (termasuk tanggal masuk yang diubah di web)', () => {
+  const b = { no_karyawan: 'S8', tgl_join: '2015-03-01', tgl_diangkat: null };
+  assert.equal(L.terapkanStafWeb([b], [])[0].tgl_diangkat, '2015-03-01');
+  assert.equal(L.terapkanStafWeb([b], [{ no_karyawan: 'S8', tgl_join: '2016-01-01' }])[0].tgl_diangkat, '2016-01-01');
+  assert.deepEqual(L.terapkanStafWeb([b], [])[0]._web, []);
+  assert.equal(L.dasarBioku(b, 'tgl_diangkat'), '2015-03-01');
+  // form berisi tanggal masuk (diubah) di kedua kolom: tanggal pengangkatan tidak disimpan
+  const p = L.penimpaDari(b, { tgl_join: '2016-01-01', tgl_diangkat: '2016-01-01' });
+  assert.equal(p.row.tgl_join, '2016-01-01'); assert.equal(p.row.tgl_diangkat, null);
+  assert.equal(L.penimpaDari(b, { tgl_join: '2015-03-01', tgl_diangkat: '2020-05-01' }).row.tgl_diangkat, '2020-05-01');
+});

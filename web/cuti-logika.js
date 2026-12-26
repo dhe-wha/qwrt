@@ -111,6 +111,7 @@
   // Nilai Bioku yang ditimpa: asal_rekrut & status_keluarga tidak ada di Bioku; dasarnya kabupaten alamat & status pajak.
   const dasarBioku = (s, k) => k === 'asal_rekrut' ? (s.asal_rekrut ?? s.kabupaten ?? null)
     : k === 'status_keluarga' ? (s.status_keluarga ?? statusKeluargaPajak(s.status_pajak))
+    : k === 'tgl_diangkat' ? (s.tgl_diangkat || s.tgl_join || null)   // kosong = sama dengan tanggal masuk
     : (s[k] ?? null);
   function terapkanStafWeb(staf, penimpa) {
     const peta = new Map((penimpa || []).map(p => [p.no_karyawan, p]));
@@ -120,6 +121,7 @@
       if (p) for (const k of KOLOM_WEB) {
         if (p[k] != null && p[k] !== '') { r._asli[k] = dasarBioku(s, k); r[k] = p[k]; r._web.push(k); }
       }
+      if (!r.tgl_diangkat) r.tgl_diangkat = r.tgl_join || null;  // tanggal pengangkatan kosong = tanggal masuk (sesudah penimpa web)
       return r;
     });
   }
@@ -129,7 +131,9 @@
     let kosong = true;
     for (const k of KOLOM_WEB) {
       const v = String(isian[k] ?? '').trim();
-      row[k] = v && v !== String(dasarBioku(asli, k) ?? '') ? v : null;
+      // tanggal pengangkatan yang sama dengan tanggal masuk (isian) tidak disimpan bila Bioku kosong: tetap mengikuti tanggal masuk
+      const ikutMasuk = k === 'tgl_diangkat' && !asli.tgl_diangkat && v === String(isian.tgl_join || asli.tgl_join || '').trim();
+      row[k] = v && !ikutMasuk && v !== String(dasarBioku(asli, k) ?? '') ? v : null;
       if (row[k] != null) kosong = false;
     }
     return { row, kosong };
